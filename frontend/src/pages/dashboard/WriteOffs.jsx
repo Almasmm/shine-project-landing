@@ -10,6 +10,7 @@ import {
   Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge,
   Pagination, LoadingState, EmptyState, ErrorState,
 } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { formatDate, number, pct } from '@/lib/format'
 import { UNITS } from '@/lib/utils'
 
@@ -51,11 +52,14 @@ export default function WriteOffs() {
           <h1 className="font-serif text-[30px] font-medium text-espresso">Списания</h1>
           <p className="mt-1 text-[13.5px] text-stone">Каждое списание уменьшает остатки и фиксирует стоимость потерь</p>
         </div>
-        {can('manage_inventory') && (
-          <Button variant="gold" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Новое списание
-          </Button>
-        )}
+        <div className="flex items-center gap-2.5">
+          <ExportButton dataset="write-offs" />
+          {can('manage_inventory') && (
+            <Button variant="gold" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" /> Новое списание
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Analytics */}

@@ -10,6 +10,7 @@ import {
   Card, CardHeader, Table, Th, Td, Button, Input, Select, Field, Dialog, ConfirmDialog,
   Pagination, LoadingState, EmptyState, ErrorState, Badge,
 } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { formatDate } from '@/lib/format'
 
 const PAYMENT_METHODS = { cash: 'Наличные', card: 'Карта', bank_transfer: 'Банковский перевод', online: 'Онлайн' }
@@ -96,11 +97,14 @@ export default function TransactionsPage({ type, title, subtitle }) {
           <h1 className="font-serif text-[30px] font-medium text-espresso">{title}</h1>
           <p className="mt-1 text-[13.5px] text-stone">{subtitle}</p>
         </div>
-        {canManage && (
-          <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
-            <Plus className="h-4 w-4" /> Добавить
-          </Button>
-        )}
+        <div className="flex items-center gap-2.5">
+          <ExportButton dataset="transactions" params={{ type }} />
+          {canManage && (
+            <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
+              <Plus className="h-4 w-4" /> Добавить
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Summary */}

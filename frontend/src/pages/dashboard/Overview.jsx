@@ -8,7 +8,7 @@ import { Award, AlertTriangle, ArrowUpDown, ArrowUpFromLine, ShoppingCart, Trash
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { KpiCard, ChartCard, Money, PctChange, ChartTooltip } from '@/components/dashboard'
-import { Card, CardHeader, Table, Th, Td, Badge, ErrorState, Skeleton } from '@/components/ui'
+import { Card, CardHeader, Table, Th, Td, Badge, ErrorState, Skeleton, Segmented } from '@/components/ui'
 import { money, pct, formatDateShort } from '@/lib/format'
 import { CHART_COLORS, cn } from '@/lib/utils'
 
@@ -70,24 +70,16 @@ export default function Overview() {
         loading={series.isLoading}
         height={360}
         action={
-          <div className="flex rounded-lg border border-espresso/12 p-0.5">
-            {[
+          <Segmented
+            size="sm"
+            value={group}
+            onChange={setGroup}
+            options={[
               ['day', 'Дни'],
               ['week', 'Недели'],
               ['month', 'Месяцы'],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                onClick={() => setGroup(value)}
-                className={cn(
-                  'cursor-pointer rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors',
-                  group === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
         }
       >
         <ResponsiveContainer width="100%" height={340}>

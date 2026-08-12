@@ -7,7 +7,7 @@ import {
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { KpiCard, ChartCard, ChartTooltip, Money } from '@/components/dashboard'
-import { Card, CardHeader, Table, Th, Td, ErrorState, EmptyState } from '@/components/ui'
+import { Card, CardHeader, Table, Th, Td, ErrorState, EmptyState, Segmented } from '@/components/ui'
 import { money, formatDateShort, number } from '@/lib/format'
 import { SERIES, CHART_COLORS, cn } from '@/lib/utils'
 import OrdersTab from './OrdersTab'
@@ -187,23 +187,14 @@ function SalesHeader({ tab, setTab }) {
         <h1 className="font-serif text-[30px] font-medium text-espresso">Продажи</h1>
         <p className="mt-1 text-[13.5px] text-stone">Выручка, аналитика и работа с чеками</p>
       </div>
-      <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
-        {[
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
           ['analytics', 'Аналитика'],
           ['orders', 'Чеки'],
-        ].map(([value, label]) => (
-          <button
-            key={value}
-            onClick={() => setTab(value)}
-            className={cn(
-              'cursor-pointer rounded-md px-4 py-2 text-[13px] font-medium transition-colors',
-              tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
     </div>
   )
 }

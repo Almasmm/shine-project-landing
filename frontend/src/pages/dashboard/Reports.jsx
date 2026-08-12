@@ -9,6 +9,7 @@ import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { ChartCard, ChartTooltip, Money } from '@/components/dashboard'
 import { Card, CardHeader, Table, Th, Td, ErrorState } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { money, pct } from '@/lib/format'
 import { CHART_COLORS, cn } from '@/lib/utils'
 
@@ -53,8 +54,13 @@ export default function Reports() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-[30px] font-medium text-espresso">Отчеты</h1>
-        <p className="mt-1 text-[13.5px] text-stone">Сравнение ресторанов и переходы к детальным отчетам</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">Отчеты</h1>
+            <p className="mt-1 text-[13.5px] text-stone">Сравнение ресторанов и переходы к детальным отчетам</p>
+          </div>
+          <ExportButton dataset="restaurants" label="Экспорт сравнения" />
+        </div>
       </div>
 
       {/* Comparison */}

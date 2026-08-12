@@ -4,11 +4,13 @@ import { Toaster } from 'sonner'
 import { useAuth } from '@/context/AuthContext'
 import { FiltersProvider } from '@/context/FiltersContext'
 import DashboardLayout from '@/layouts/DashboardLayout'
-import { LoadingState } from '@/components/ui'
+import { SearchX } from 'lucide-react'
+import { Card, EmptyState, Button } from '@/components/ui'
 
 // Public site: immersive landing + per-restaurant pages.
 import Landing from '@/pages/public/Landing'
 const RestaurantPage = lazy(() => import('@/pages/public/RestaurantPage'))
+const NotFound = lazy(() => import('@/pages/public/NotFound'))
 
 // Auth
 const Login = lazy(() => import('@/pages/auth/Login'))
@@ -52,13 +54,31 @@ function Protected({ children }) {
   return children
 }
 
+/* An unknown /dashboard/* URL is a dead end — say so instead of spinning. */
+function DashboardNotFound() {
+  return (
+    <Card>
+      <EmptyState
+        icon={SearchX}
+        title="Раздел не найден"
+        description="Такой страницы в системе нет. Возможно, ссылка устарела или у вас нет доступа к этому разделу."
+        action={
+          <Button variant="gold" onClick={() => (window.location.href = '/dashboard')}>
+            К обзору
+          </Button>
+        }
+      />
+    </Card>
+  )
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <Toaster
         position="top-right"
         toastOptions={{
-          style: { background: '#2b211a', color: '#faf7f2', border: 'none', fontSize: 13.5 },
+          style: { background: '#0F0F0F', color: '#F5F0E8', border: '1px solid #C9A84C55', borderRadius: 0, fontSize: 13.5 },
         }}
       />
       <Suspense
@@ -113,10 +133,11 @@ export default function App() {
             <Route path="payroll" element={<Payroll />} />
             <Route path="reports" element={<Reports />} />
             <Route path="settings" element={<SettingsPage />} />
-            <Route path="*" element={<LoadingState />} />
+            {/* Unknown dashboard URL: a real dead end, not a stuck skeleton */}
+            <Route path="*" element={<DashboardNotFound />} />
           </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

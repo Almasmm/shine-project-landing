@@ -5,10 +5,8 @@ import { ChevronLeft, ChevronRight, List, CalendarDays, Users, Phone, Mail } fro
 import { api, apiError } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { Money } from '@/components/dashboard'
-import {
-  Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge,
-  Pagination, LoadingState, EmptyState, ErrorState, Textarea,
-} from '@/components/ui'
+import { Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge, Pagination, LoadingState, EmptyState, ErrorState, Textarea, Segmented } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { formatDate, formatTime, money } from '@/lib/format'
 import { cn, EVENT_TYPES, EVENT_STATUSES, BOOKING_OPTIONS } from '@/lib/utils'
 
@@ -42,7 +40,9 @@ export default function EventsCrm() {
           <h1 className="font-serif text-[30px] font-medium text-espresso">Мероприятия</h1>
           <p className="mt-1 text-[13.5px] text-stone">Заявки с сайта и воронка мероприятий</p>
         </div>
-        <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
+        <div className="flex items-center gap-2.5">
+          <ExportButton dataset="events" params={{ status: status || undefined }} />
+          <div className="flex border border-gold/30 bg-white">
           {[
             ['list', 'Список', List],
             ['calendar', 'Календарь', CalendarDays],
@@ -51,13 +51,14 @@ export default function EventsCrm() {
               key={value}
               onClick={() => setView(value)}
               className={cn(
-                'flex cursor-pointer items-center gap-1.5 rounded-md px-4 py-2 text-[13px] font-medium transition-colors',
-                view === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
+                'flex cursor-pointer items-center gap-1.5 border-r border-gold/20 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors last:border-r-0',
+                view === value ? 'bg-gold text-[#0F0F0F]' : 'text-stone hover:bg-cream hover:text-espresso'
               )}
             >
               <Icon className="h-4 w-4" /> {label}
             </button>
           ))}
+          </div>
         </div>
       </div>
 
@@ -200,20 +201,12 @@ function EventCalendar({ restaurantParams, onSelect }) {
           <p className="min-w-40 text-center font-sans text-[15px] font-semibold capitalize text-espresso">{title}</p>
           <Button variant="outline" size="icon" onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></Button>
         </div>
-        <div className="flex rounded-lg border border-espresso/12 p-0.5">
-          {[['month', 'Месяц'], ['week', 'Неделя']].map(([v, l]) => (
-            <button
-              key={v}
-              onClick={() => setMode(v)}
-              className={cn(
-                'cursor-pointer rounded-md px-3.5 py-1.5 text-[12.5px] font-medium',
-                mode === v ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-              )}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          size="sm"
+          value={mode}
+          onChange={setMode}
+          options={[['month', 'Месяц'], ['week', 'Неделя']]}
+        />
       </div>
 
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl bg-espresso/10 text-center">
@@ -228,7 +221,7 @@ function EventCalendar({ restaurantParams, onSelect }) {
             <div key={key} className={cn('min-h-[104px] bg-white p-1.5 text-left', outside && 'opacity-40')}>
               <p className={cn(
                 'mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-[12px]',
-                key === today ? 'bg-gold font-bold text-white' : 'text-stone'
+                key === today ? 'bg-gold font-bold text-[#0F0F0F]' : 'text-stone'
               )}>
                 {day.getDate()}
               </p>

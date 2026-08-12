@@ -88,8 +88,8 @@ export default function RestaurantsAdmin() {
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/60 to-transparent" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between">
                   <div>
-                    <p className="font-serif text-xl font-semibold text-white">{r.name}</p>
-                    <p className="text-[12px] text-white/75">{r.concept}</p>
+                    <p className="font-serif text-xl font-semibold text-[#ffffff]">{r.name}</p>
+                    <p className="text-[12px] text-[#ffffffbf]">{r.concept}</p>
                   </div>
                   {!r.is_active && <Badge tone="neutral">В архиве</Badge>}
                 </div>

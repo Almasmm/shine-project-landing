@@ -10,6 +10,7 @@ import {
   Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge,
   Pagination, LoadingState, EmptyState, ErrorState,
 } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { POSITIONS } from '@/lib/utils'
 
 export default function Payroll() {
@@ -50,6 +51,7 @@ export default function Payroll() {
         </div>
         <div className="flex items-center gap-3">
           <Input type="month" value={period} onChange={(e) => { setPeriod(e.target.value); setPage(1) }} className="w-44 bg-white" />
+          <ExportButton dataset="payroll" params={{ period }} />
           {canManage && (
             <Button variant="gold" loading={generate.isPending} onClick={() => generate.mutate()}>
               <Wand2 className="h-4 w-4" /> Сформировать начисления

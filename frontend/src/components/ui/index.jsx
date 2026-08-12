@@ -11,7 +11,7 @@ const buttonVariants = {
   gold: 'bg-gold text-[#0F0F0F] hover:opacity-90 disabled:bg-sand',
   outline: 'border border-sand bg-white text-espresso hover:border-stone/60 hover:bg-cream/60',
   ghost: 'text-walnut hover:bg-cream hover:text-espresso',
-  danger: 'bg-loss text-white hover:opacity-90',
+  danger: 'bg-loss text-[#ffffff] hover:opacity-90',
   subtle: 'bg-cream text-espresso hover:bg-linen',
 }
 
@@ -42,6 +42,38 @@ export const Button = forwardRef(function Button(
     </button>
   )
 })
+
+/* ------------------------------------------------- Segmented control ------
+ * Mutually exclusive view switch (day/week/month, chart/table). Sharp edges
+ * and gold selection, matching the public site's language.
+ */
+export function Segmented({ value, onChange, options, className, size = 'md' }) {
+  return (
+    <div
+      role="tablist"
+      className={cn('inline-flex border border-gold/30 bg-white', className)}
+    >
+      {options.map(([val, label]) => {
+        const active = value === val
+        return (
+          <button
+            key={val}
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(val)}
+            className={cn(
+              'cursor-pointer border-r border-gold/20 font-semibold uppercase tracking-[0.1em] transition-colors last:border-r-0',
+              size === 'sm' ? 'px-3 py-1.5 text-[10.5px]' : 'px-4 py-2 text-[11px]',
+              active ? 'bg-gold text-[#0F0F0F]' : 'text-stone hover:bg-cream hover:text-espresso'
+            )}
+          >
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 /* ------------------------------------------------------------------ Card ---
  * Border-defined surface. No floating shadows.

@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { Money, PctChange } from '@/components/dashboard'
 import { Card, CardHeader, Table, Th, Td, ErrorState, LoadingState, Dialog, EmptyState } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { formatDate } from '@/lib/format'
 import { pct, delta, formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -45,12 +46,17 @@ export default function Pnl() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-[30px] font-medium text-espresso">Отчет о прибылях и убытках</h1>
-        <p className="mt-1 text-[13.5px] text-stone">
-          {data
-            ? `Управленческий P&L · ${formatDateShort(data.period.from)} — ${formatDateShort(data.period.to)}`
-            : 'Загрузка...'}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">Отчет о прибылях и убытках</h1>
+            <p className="mt-1 text-[13.5px] text-stone">
+              {data
+                ? `Управленческий P&L · ${formatDateShort(data.period.from)} — ${formatDateShort(data.period.to)}`
+                : 'Загрузка...'}
+            </p>
+          </div>
+          <ExportButton dataset="pnl" />
+        </div>
       </div>
 
       <Card>

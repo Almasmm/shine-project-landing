@@ -79,7 +79,9 @@ export default function DashboardLayout() {
     const match = NAV.filter((i) => i.to).find((i) =>
       i.end ? location.pathname === i.to : location.pathname.startsWith(i.to) && i.to !== '/dashboard'
     )
-    return match?.label || 'Обзор'
+    if (match) return match.label
+    // Only the index route is really "Обзор" — anything else unmatched is a 404.
+    return location.pathname.replace(/\/$/, '') === '/dashboard' ? 'Обзор' : 'Раздел не найден'
   }, [location.pathname])
 
   const sidebar = (
@@ -101,7 +103,7 @@ export default function DashboardLayout() {
         {nav.map((item, i) =>
           item.divider ? (
             collapsed ? (
-              <div key={i} className="mx-2 my-2.5 border-t border-white/8" />
+              <div key={i} className="mx-2 my-2.5 border-t border-[#ffffff14]" />
             ) : (
               <p key={i} className="px-2.5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#6e6a5f]">
                 {item.divider}
@@ -119,8 +121,8 @@ export default function DashboardLayout() {
                   'group relative flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium transition-colors duration-100',
                   collapsed && 'justify-center px-0 py-2',
                   isActive
-                    ? 'bg-white/[0.07] text-white'
-                    : 'text-[#a19d93] hover:bg-white/[0.04] hover:text-[#F5F0E8]'
+                    ? 'bg-[#ffffff12] text-[#ffffff]'
+                    : 'text-[#a19d93] hover:bg-[#ffffff0a] hover:text-[#F5F0E8]'
                 )
               }
             >
@@ -137,9 +139,9 @@ export default function DashboardLayout() {
       </nav>
 
       {/* User */}
-      <div className={cn('border-t border-white/8 px-3 py-3', collapsed && 'px-2')}>
+      <div className={cn('border-t border-[#ffffff14] px-3 py-3', collapsed && 'px-2')}>
         <div className={cn('flex items-center gap-2.5', collapsed && 'flex-col gap-2')}>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12px] font-semibold text-[#C9A84C]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ffffff1a] text-[12px] font-semibold text-[#C9A84C]">
             {user?.name?.slice(0, 1)}
           </div>
           {!collapsed && (
@@ -154,7 +156,7 @@ export default function DashboardLayout() {
               navigate('/login')
             }}
             title="Выйти"
-            className="rounded-md p-1.5 text-[#847f74] transition-colors hover:bg-white/8 hover:text-white cursor-pointer"
+            className="rounded-md p-1.5 text-[#847f74] transition-colors hover:bg-[#ffffff14] hover:text-[#ffffff] cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -181,7 +183,7 @@ export default function DashboardLayout() {
           <div className="absolute inset-0 bg-ink/50" onClick={() => setMobileOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-64 animate-fade-in">{sidebar}</aside>
           <button
-            className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white"
+            className="absolute right-4 top-4 rounded-full bg-[#ffffff1a] p-2 text-[#ffffff]"
             onClick={() => setMobileOpen(false)}
           >
             <X className="h-5 w-5" />
@@ -575,7 +577,7 @@ function NotificationBell() {
         <button className="relative cursor-pointer rounded-md p-2 text-stone transition-colors hover:bg-cream hover:text-espresso">
           <Bell className="h-4 w-4" />
           {unread > 0 && (
-            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-loss px-1 text-[9.5px] font-bold text-white">
+            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-loss px-1 text-[9.5px] font-bold text-[#ffffff]">
               {unread}
             </span>
           )}

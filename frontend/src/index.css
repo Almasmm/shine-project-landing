@@ -153,3 +153,22 @@ body {
 .dark .surface {
   background-color: #201f1d;
 }
+
+/* The public site has a fixed header — keep anchored sections clear of it. */
+section[id] {
+  scroll-margin-top: 76px;
+}
+
+/* Honour the OS "reduce motion" setting across the whole app. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

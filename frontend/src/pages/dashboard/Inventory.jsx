@@ -5,10 +5,8 @@ import { Plus, Pencil, SlidersHorizontal } from 'lucide-react'
 import { api, apiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { Money } from '@/components/dashboard'
-import {
-  Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge,
-  Pagination, LoadingState, EmptyState, ErrorState,
-} from '@/components/ui'
+import { Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge, Pagination, LoadingState, EmptyState, ErrorState, Segmented } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { cn, UNITS } from '@/lib/utils'
 import { formatDate, formatTime, number } from '@/lib/format'
 import { CountsTab, ProductionTab } from './InventoryExtra'
@@ -49,6 +47,7 @@ export default function Inventory() {
           <p className="mt-1 text-[13.5px] text-stone">Остатки, продукты и история движений</p>
         </div>
         <div className="flex gap-3">
+          <ExportButton dataset="inventory" label="Экспорт остатков" params={{ warehouse_id: warehouseId || undefined }} />
           {can('manage_inventory') && (
             <>
               <Button variant="outline" onClick={() => setAdjustModal(true)}>
@@ -63,25 +62,16 @@ export default function Inventory() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
-          {[
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
             ['products', 'Продукты и остатки'],
             ['movements', 'Движения'],
             ['counts', 'Инвентаризации'],
             ['production', 'Производство'],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              onClick={() => setTab(value)}
-              className={cn(
-                'cursor-pointer rounded-md px-4 py-2 text-[13px] font-medium transition-colors',
-                tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
         <Select className="max-w-[260px] bg-white" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
           <option value="">Все склады</option>
           {(warehouses || []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}

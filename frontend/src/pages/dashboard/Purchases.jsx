@@ -5,10 +5,8 @@ import { Plus, Trash2, PackageCheck, Eye } from 'lucide-react'
 import { api, apiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { Money } from '@/components/dashboard'
-import {
-  Card, Table, Th, Td, Button, Input, Select, Field, Dialog, ConfirmDialog, Badge,
-  Pagination, LoadingState, EmptyState, ErrorState,
-} from '@/components/ui'
+import { Card, Table, Th, Td, Button, Input, Select, Field, Dialog, ConfirmDialog, Badge, Pagination, LoadingState, EmptyState, ErrorState, Segmented } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { formatDate, number } from '@/lib/format'
 import { UNITS, cn } from '@/lib/utils'
 import { RequestsTab, ReceiptsTab, ReceiveGoodsModal } from './PurchasesExtra'
@@ -46,24 +44,16 @@ export default function Purchases() {
           <p className="mt-1 text-[13.5px] text-stone">Заявка → заказ → приемка → задолженность → оплата</p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
-            {[
+          <Segmented
+            value={tab}
+            onChange={setTab}
+            options={[
               ['orders', 'Заказы'],
               ['requests', 'Заявки'],
               ['receipts', 'Приемки'],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                onClick={() => setTab(value)}
-                className={cn(
-                  'cursor-pointer rounded-md px-3.5 py-2 text-[13px] font-medium transition-colors',
-                  tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
+          <ExportButton dataset="purchases" />
           {can('manage_inventory') && tab === 'orders' && (
             <Button variant="gold" onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" /> Новый заказ

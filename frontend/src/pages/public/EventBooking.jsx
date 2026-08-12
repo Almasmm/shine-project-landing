@@ -95,8 +95,8 @@ export default function EventBookingPage({ embedded = false }) {
     date: '',
     start_time: '',
     duration: 3,
-    guests: 20,
-    event_type: '',
+    guests: Number(params.get('guests')) > 0 ? Number(params.get('guests')) : 20,
+    event_type: EVENT_TYPES[params.get('type')] ? params.get('type') : '',
     options: [],
     comment: '',
     name: '',
@@ -107,16 +107,31 @@ export default function EventBookingPage({ embedded = false }) {
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const widgetRef = useRef(null)
 
-  // Deep links: /?restaurant=1&space=3#booking preselects the restaurant/hall
-  // even when the widget is already mounted on the landing page.
+  // Deep links preselect the widget even when it is already mounted on the
+  // landing page: ?restaurant=1&space=3 (hall) and ?type=WEDDING&guests=80
+  // (format cards). Only fields the link actually carries are touched.
   useEffect(() => {
     const rid = params.get('restaurant') ? Number(params.get('restaurant')) : null
     const sid = params.get('space') ? Number(params.get('space')) : null
-    if (rid) {
-      setForm((f) => (f.restaurant_id === rid && (sid ? f.event_space_id === sid : true)
-        ? f
-        : { ...f, restaurant_id: rid, event_space_id: sid ?? null, start_time: '' }))
-    }
+    const type = EVENT_TYPES[params.get('type')] ? params.get('type') : null
+    const guests = Number(params.get('guests'))
+
+    if (!rid && !type && !(guests > 0)) return
+
+    setForm((f) => {
+      const next = { ...f }
+      if (rid) {
+        next.restaurant_id = rid
+        next.event_space_id = sid ?? null
+        if (rid !== f.restaurant_id || (sid ?? null) !== f.event_space_id) next.start_time = ''
+      }
+      if (type) next.event_type = type
+      if (guests > 0) next.guests = guests
+      // Bail out to the previous object when nothing actually changed, so the
+      // effect can't loop on an unchanged query string.
+      const same = Object.keys(next).every((k) => next[k] === f[k])
+      return same ? f : next
+    })
   }, [params])
 
   // Keep the widget in view when the user moves between steps.

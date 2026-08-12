@@ -7,19 +7,23 @@ import { cn } from '@/lib/utils'
 import { money } from '@/lib/format'
 import { Skeleton, ErrorState } from '@/components/ui'
 import Lightbox from '@/components/public/Lightbox'
+import {
+  GOLD, GOLD_DEEP, DARK, CREAM, LINEN, CONTACTS,
+  GoldLine, ScrollProgress, Footer,
+} from '@/components/public'
 
 /*
  * Per-restaurant page in the landing design language:
- * hero → about → menu (own dishes) → two halls → gallery → CTA to /#booking.
+ * hero → about → menu (own dishes) → two halls → gallery → sister restaurants
+ * → CTA to /#booking → shared footer.
  */
 
-const GOLD = '#C9A84C'
-const DARK = '#0F0F0F'
-const CREAM = '#FAF8F3'
-
-function GoldLine({ className }) {
-  return <div className={cn('mx-auto h-px w-[60px]', className)} style={{ background: GOLD }} />
-}
+const SECTIONS = [
+  ['#menu', 'Меню'],
+  ['#halls', 'Залы'],
+  ['#gallery', 'Галерея'],
+  ['#contacts', 'Контакты'],
+]
 
 export default function RestaurantPage() {
   const { slug } = useParams()
@@ -41,9 +45,29 @@ export default function RestaurantPage() {
     queryFn: () => api.get(`/public/restaurants/${slug}`).then((res) => res.data.data),
   })
 
+  // Sister restaurants power the cross-navigation block near the bottom.
+  const { data: allRestaurants } = useQuery({
+    queryKey: ['public-restaurants'],
+    queryFn: () => api.get('/public/restaurants').then((res) => res.data.data),
+    staleTime: 300000,
+  })
+  const others = (allRestaurants || []).filter((x) => x.slug !== slug)
+
   useEffect(() => {
-    if (r) document.title = `${r.name} — Maison Group`
+    if (!r) return
+    document.title = `${r.name} — ${r.concept} · Maison Group`
+    const meta = document.querySelector('meta[name="description"]')
+    const original = meta?.getAttribute('content')
+    meta?.setAttribute(
+      'content',
+      `${r.name} — ${r.short_description} ${r.address}. Два зала для частных мероприятий, банкетное меню под ваш формат.`
+    )
+    return () => {
+      if (meta && original) meta.setAttribute('content', original)
+    }
   }, [r])
+
+  const goTo = (hash) => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
 
   const menuGroups = r?.menu || []
   // Default to the first category once the menu arrives.
@@ -65,6 +89,8 @@ export default function RestaurantPage() {
 
   return (
     <div style={{ background: CREAM }} className="text-[#1a1917]">
+      <ScrollProgress />
+
       {/* NAV */}
       <header
         className={cn(
@@ -77,6 +103,19 @@ export default function RestaurantPage() {
             <ArrowLeft className="h-4 w-4" />
             <span className="font-serif text-[19px] uppercase" style={{ letterSpacing: '4px' }}>Maison</span>
           </Link>
+
+          {/* Jump between the sections of this restaurant */}
+          <nav className="hidden items-center gap-7 lg:flex">
+            {SECTIONS.map(([hash, label]) => (
+              <button
+                key={hash}
+                onClick={() => goTo(hash)}
+                className="cursor-pointer text-[12px] font-medium uppercase tracking-[0.14em] text-white/70 transition-colors hover:text-white"
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
           {/* Hidden on small screens — the sticky bottom bar covers mobile. */}
           <Link
             to={r ? `/?restaurant=${r.id}#booking` : '/#booking'}
@@ -113,7 +152,7 @@ export default function RestaurantPage() {
                 <span>чек от {money(r.average_check, { compact: true })}</span>
               </div>
             </div>
-            <ChevronDown className="absolute bottom-8 left-1/2 z-10 h-7 w-7 -translate-x-1/2 animate-bounce text-white/60" />
+            <ChevronDown className="absolute bottom-8 left-1/2 z-10 h-7 w-7 -translate-x-1/2 animate-bounce text-white/60 motion-reduce:animate-none" />
           </section>
 
           {/* ABOUT */}
@@ -133,7 +172,7 @@ export default function RestaurantPage() {
           </section>
 
           {/* MENU — real menu with dish photography */}
-          <section className="py-24" style={{ background: '#F5F0E8' }}>
+          <section id="menu" className="py-24" style={{ background: LINEN }}>
             <div className="mx-auto max-w-6xl px-5">
               <div className="text-center">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>Кухня {r.name}</p>
@@ -221,7 +260,7 @@ export default function RestaurantPage() {
           </section>
 
           {/* HALLS */}
-          <section className="py-24" style={{ background: CREAM }}>
+          <section id="halls" className="py-24" style={{ background: CREAM }}>
             <div className="mx-auto max-w-6xl px-5 text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>Пространства</p>
               <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">Два зала {r.name}</h2>
@@ -264,7 +303,7 @@ export default function RestaurantPage() {
 
           {/* GALLERY (per-restaurant) — large editorial grid */}
           {r.gallery?.length > 0 && (
-            <section className="py-24" style={{ background: DARK }}>
+            <section id="gallery" className="py-24" style={{ background: DARK }}>
               <div className="mx-auto max-w-7xl px-5 lg:px-8">
                 <div className="text-center">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>Атмосфера</p>
@@ -301,22 +340,80 @@ export default function RestaurantPage() {
             </section>
           )}
 
+          {/* SISTER RESTAURANTS */}
+          {others.length > 0 && (
+            <section className="py-24" style={{ background: LINEN }}>
+              <div className="mx-auto max-w-6xl px-5">
+                <div className="text-center">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>
+                    Другие рестораны группы
+                  </p>
+                  <h2 className="mt-4 font-serif text-4xl font-medium">Продолжить знакомство</h2>
+                  <GoldLine className="mt-7" />
+                </div>
+                <div className="mt-12 grid gap-8 md:grid-cols-2">
+                  {others.map((o) => (
+                    <Link key={o.id} to={`/restaurants/${o.slug}`} className="group flex h-full flex-col bg-white">
+                      <div className="overflow-hidden">
+                        <img
+                          src={o.cover_image}
+                          alt={o.name}
+                          loading="lazy"
+                          className="aspect-[16/9] w-full object-cover transition-transform duration-1000 group-hover:scale-[1.05]"
+                        />
+                      </div>
+                      <div className="flex flex-1 flex-col border border-t-0 p-6" style={{ borderColor: '#C9A84C33' }}>
+                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em]" style={{ color: GOLD_DEEP }}>
+                          {o.concept}
+                        </p>
+                        <h3 className="mt-2 font-serif text-[26px] font-medium">{o.name}</h3>
+                        <p className="mt-2 flex-1 text-[13.5px] font-light leading-relaxed text-[#1a1917]/65">
+                          {o.short_description}
+                        </p>
+                        <span
+                          className="mt-4 inline-block self-start border-b pb-1 text-[11.5px] font-semibold uppercase tracking-[0.16em] transition-opacity group-hover:opacity-70"
+                          style={{ borderColor: GOLD, color: GOLD_DEEP }}
+                        >
+                          Смотреть меню
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* CTA + CONTACTS */}
-          <section className="py-24 text-center" style={{ background: CREAM }}>
+          <section id="contacts" className="py-24 text-center" style={{ background: CREAM }}>
             <div className="mx-auto max-w-xl px-6">
               <h2 className="font-serif text-4xl font-medium">Провести событие в {r.name}</h2>
               <GoldLine className="mt-7" />
               <div className="mt-8 flex flex-col items-center gap-2 text-[13.5px] font-light text-[#1a1917]/70">
                 <p className="flex items-center gap-2"><MapPin className="h-4 w-4" style={{ color: GOLD }} /> {r.address}</p>
-                <p className="flex items-center gap-2"><Phone className="h-4 w-4" style={{ color: GOLD }} /> {r.phone}</p>
+                <p className="flex items-center gap-2">
+                  <Phone className="h-4 w-4" style={{ color: GOLD }} />
+                  <a href={`tel:${(r.phone || '').replace(/[^\d+]/g, '')}`} className="transition-colors hover:text-[#1a1917]">
+                    {r.phone}
+                  </a>
+                </p>
               </div>
-              <Link
-                to={`/?restaurant=${r.id}#booking`}
-                className="mt-9 inline-block px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
-                style={{ background: GOLD }}
-              >
-                Забронировать событие
-              </Link>
+              <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+                <Link
+                  to={`/?restaurant=${r.id}#booking`}
+                  className="px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
+                  style={{ background: GOLD }}
+                >
+                  Забронировать событие
+                </Link>
+                <a
+                  href={CONTACTS.phoneHref}
+                  className="border px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
+                  style={{ borderColor: GOLD, color: GOLD_DEEP }}
+                >
+                  Позвонить
+                </a>
+              </div>
               <p className="mt-6">
                 <Link to="/" className="text-[12px] uppercase tracking-[0.14em] text-[#1a1917]/50 transition-colors hover:text-[#1a1917]">
                   ← Вернуться на главную
@@ -324,6 +421,8 @@ export default function RestaurantPage() {
               </p>
             </div>
           </section>
+
+          <Footer />
         </>
       )}
 

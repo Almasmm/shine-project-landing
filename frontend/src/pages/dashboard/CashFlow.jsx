@@ -4,7 +4,8 @@ import { ArrowDownToLine, ArrowUpFromLine, Wallet } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { Money } from '@/components/dashboard'
-import { Card, CardHeader, Table, Th, Td, ErrorState, LoadingState } from '@/components/ui'
+import { Card, CardHeader, Table, Th, Td, ErrorState, LoadingState, Segmented } from '@/components/ui'
+import ExportButton from '@/components/ExportButton'
 import { formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -33,20 +34,12 @@ function ForecastCard() {
           <h3 className="font-sans text-[15px] font-semibold text-espresso">Прогноз денежных средств</h3>
           <p className="mt-0.5 text-[13px] text-stone">Из текущих остатков, долгов, зарплат и регулярных платежей</p>
         </div>
-        <div className="flex rounded-lg border border-espresso/12 p-0.5">
-          {[7, 14, 30].map((d) => (
-            <button
-              key={d}
-              onClick={() => setDays(d)}
-              className={cn(
-                'cursor-pointer rounded-md px-3.5 py-1.5 text-[12.5px] font-medium transition-colors',
-                days === d ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-              )}
-            >
-              {d} дней
-            </button>
-          ))}
-        </div>
+        <Segmented
+          size="sm"
+          value={days}
+          onChange={setDays}
+          options={[7, 14, 30].map((d) => [d, `${d} дней`])}
+        />
       </div>
       <div className="grid gap-6 p-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-1.5">
@@ -93,10 +86,15 @@ export default function CashFlow() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-[30px] font-medium text-espresso">Движение денежных средств</h1>
-        <p className="mt-1 text-[13.5px] text-stone">
-          {data ? `${formatDateShort(data.period.from)} — ${formatDateShort(data.period.to)}` : 'Загрузка...'}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">Движение денежных средств</h1>
+            <p className="mt-1 text-[13.5px] text-stone">
+              {data ? `${formatDateShort(data.period.from)} — ${formatDateShort(data.period.to)}` : 'Загрузка...'}
+            </p>
+          </div>
+          <ExportButton dataset="cash-flow" />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

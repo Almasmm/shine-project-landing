@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\Public\PublicBookingController;
 use App\Http\Controllers\Api\Public\PublicRestaurantController;
 use App\Http\Controllers\Api\PurchaseOrderController;
+use App\Http\Controllers\Api\ExportController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RestaurantAdminController;
 use App\Http\Controllers\Api\SearchController;
@@ -136,6 +137,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/reports/comparison', [ReportController::class, 'comparison']);
     Route::get('/reports/write-offs', [ReportController::class, 'writeOffs']);
     Route::get('/reports/inventory-value', [ReportController::class, 'inventoryValue']);
+
+    // CSV exports — same scope, period and gate as the screen they come from
+    Route::get('/exports/{dataset}', ExportController::class)
+        ->whereIn('dataset', ['pnl', 'cash-flow', 'restaurants', 'transactions', 'inventory', 'payroll', 'events', 'purchases', 'write-offs']);
 
     // Finance
     Route::get('/transactions', [TransactionController::class, 'index']);

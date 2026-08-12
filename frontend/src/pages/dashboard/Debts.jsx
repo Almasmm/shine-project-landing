@@ -6,10 +6,7 @@ import { api, apiError } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { useAuth } from '@/context/AuthContext'
 import { Money } from '@/components/dashboard'
-import {
-  Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge,
-  Pagination, LoadingState, EmptyState, ErrorState,
-} from '@/components/ui'
+import { Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge, Pagination, LoadingState, EmptyState, ErrorState, Segmented } from '@/components/ui'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -69,26 +66,17 @@ export default function Debts() {
 
       <Card>
         <div className="flex flex-wrap items-center gap-3 px-6 pb-2 pt-5">
-          <div className="flex rounded-lg border border-espresso/12 p-0.5">
-            {[
+          <Segmented
+            value={tab}
+            onChange={(v) => {
+              setTab(v)
+              setPage(1)
+            }}
+            options={[
               ['payable', 'Кредиторская'],
               ['receivable', 'Дебиторская'],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                onClick={() => {
-                  setTab(value)
-                  setPage(1)
-                }}
-                className={cn(
-                  'cursor-pointer rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors',
-                  tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
           <Select className="max-w-[180px]" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
             <option value="">Все статусы</option>
             {Object.entries(STATUS_META).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}

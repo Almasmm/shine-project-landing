@@ -6,10 +6,7 @@ import { api, apiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { useFilters } from '@/context/FiltersContext'
 import { Money } from '@/components/dashboard'
-import {
-  Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge,
-  Pagination, LoadingState, EmptyState, ErrorState,
-} from '@/components/ui'
+import { Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge, Pagination, LoadingState, EmptyState, ErrorState, Segmented } from '@/components/ui'
 import { pct, number } from '@/lib/format'
 import { MenuEngineeringTab, VarianceTab } from './MenuAnalytics'
 import { cn, UNITS } from '@/lib/utils'
@@ -55,24 +52,15 @@ export default function MenuFoodCost() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
-            {[
+          <Segmented
+            value={tab}
+            onChange={setTab}
+            options={[
               ['dishes', 'Блюда'],
               ['engineering', 'Menu Engineering'],
               ['variance', 'Variance'],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                onClick={() => setTab(value)}
-                className={cn(
-                  'cursor-pointer rounded-md px-3.5 py-2 text-[13px] font-medium transition-colors',
-                  tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
           {canManage && tab === 'dishes' && (
             <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
               <Plus className="h-4 w-4" /> Новое блюдо
