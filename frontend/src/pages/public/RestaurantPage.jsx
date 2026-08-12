@@ -21,16 +21,38 @@ function GoldLine({ className }) {
   return <div className={cn('mx-auto h-px w-[60px]', className)} style={{ background: GOLD }} />
 }
 
+/** Menu category filter chip — sharp edges, gold fill when active. */
+function FilterChip({ active, onClick, label, count }) {
+  return (
+    <button
+      onClick={onClick}
+      className="cursor-pointer border px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-all"
+      style={{
+        borderColor: active ? GOLD : '#1a191722',
+        background: active ? GOLD : 'transparent',
+        color: active ? '#0F0F0F' : '#1a1917aa',
+      }}
+    >
+      {label}
+      <span className="ml-2 text-[10.5px]" style={{ color: active ? '#0F0F0F99' : '#1a191755' }}>
+        {count}
+      </span>
+    </button>
+  )
+}
+
 export default function RestaurantPage() {
   const { slug } = useParams()
   const [scrolled, setScrolled] = useState(false)
   const [lightbox, setLightbox] = useState(null)
+  const [category, setCategory] = useState('all')
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.scrollTo(0, 0)
+    setCategory('all')
     return () => window.removeEventListener('scroll', onScroll)
   }, [slug])
 
@@ -42,6 +64,10 @@ export default function RestaurantPage() {
   useEffect(() => {
     if (r) document.title = `${r.name} — Maison Group`
   }, [r])
+
+  const menuGroups = r?.menu || []
+  const totalDishes = menuGroups.reduce((sum, g) => sum + g.items.length, 0)
+  const visibleGroups = category === 'all' ? menuGroups : menuGroups.filter((g) => g.category === category)
 
   if (isError) {
     return (
@@ -128,16 +154,40 @@ export default function RestaurantPage() {
                 <GoldLine className="mt-7" />
               </div>
 
-              <div className="mt-16 space-y-16">
-                {(r.menu || []).map((group) => (
+              {/* Category filter */}
+              {menuGroups.length > 1 && (
+                <div className="mt-10 flex flex-wrap items-center justify-center gap-2.5">
+                  <FilterChip
+                    active={category === 'all'}
+                    onClick={() => setCategory('all')}
+                    label="Все блюда"
+                    count={totalDishes}
+                  />
+                  {menuGroups.map((g) => (
+                    <FilterChip
+                      key={g.category}
+                      active={category === g.category}
+                      onClick={() => setCategory(g.category)}
+                      label={g.category}
+                      count={g.items.length}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-14 space-y-16">
+                {visibleGroups.map((group) => (
                   <div key={group.category}>
-                    <div className="mb-8 flex items-center gap-5">
-                      <span className="h-px flex-1" style={{ background: '#C9A84C40' }} />
-                      <p className="text-[12px] font-semibold uppercase tracking-[0.3em]" style={{ color: GOLD }}>
-                        {group.category}
-                      </p>
-                      <span className="h-px flex-1" style={{ background: '#C9A84C40' }} />
-                    </div>
+                    {/* The chip already names the category when one is selected. */}
+                    {category === 'all' && (
+                      <div className="mb-8 flex items-center gap-5">
+                        <span className="h-px flex-1" style={{ background: '#C9A84C40' }} />
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.3em]" style={{ color: GOLD }}>
+                          {group.category}
+                        </p>
+                        <span className="h-px flex-1" style={{ background: '#C9A84C40' }} />
+                      </div>
+                    )}
                     <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
                       {group.items.map((dish) => (
                         <div key={dish.id} className="group bg-white" style={{ boxShadow: '0 0 0 1px #C9A84C30' }}>
@@ -169,7 +219,7 @@ export default function RestaurantPage() {
                     </div>
                   </div>
                 ))}
-                {!r.menu?.length && (
+                {!menuGroups.length && (
                   <p className="text-center text-[14px] text-[#1a1917]/60">Меню сезона обновляется — уточните у менеджера.</p>
                 )}
               </div>
