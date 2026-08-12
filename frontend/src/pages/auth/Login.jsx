@@ -76,23 +76,26 @@ export function AuthShell({ title, subtitle, children }) {
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-ink/80 to-ink/40" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F]/90 via-[#0F0F0F]/45 to-[#0F0F0F]/60" />
         <div className="absolute bottom-14 left-12 right-12">
-          <p className="font-serif text-4xl font-semibold leading-tight text-white">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.3em]" style={{ color: '#C9A84C' }}>
+            Maison Group
+          </p>
+          <p className="mt-4 font-serif text-[40px] font-medium leading-tight text-white">
             Один вход.<br />Вся ресторанная группа.
           </p>
           <p className="mt-4 max-w-md text-[14.5px] text-white/70">
-            Выручка, склад, мероприятия и команда шести ресторанов — в единой системе управления Maison Group.
+            Выручка, склад, мероприятия и команда трех ресторанов — в единой системе управления Maison Group.
           </p>
         </div>
       </div>
       <div className="flex w-full items-center justify-center bg-ivory px-6 lg:w-1/2">
         <div className="w-full max-w-md py-16">
           <div className="mb-9">
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-espresso font-serif text-2xl font-semibold text-ivory">
+            <span className="flex h-11 w-11 items-center justify-center bg-gold font-serif text-[22px] font-medium text-[#0F0F0F]">
               M
             </span>
-            <h1 className="mt-6 font-serif text-3xl font-semibold text-espresso">{title}</h1>
+            <h1 className="mt-6 font-serif text-[34px] font-medium text-espresso">{title}</h1>
             <p className="mt-2 text-[14px] text-stone">{subtitle}</p>
           </div>
           {children}

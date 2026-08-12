@@ -98,7 +98,7 @@ export default function EventsCrm() {
                         <Td className="font-medium">{ev.public_id}</Td>
                         <Td>
                           <p className="font-medium">{ev.customer?.name}</p>
-                          <p className="text-[12px] text-mist">{ev.customer?.phone}</p>
+                          <p className="whitespace-nowrap text-[12px] text-mist">{ev.customer?.phone}</p>
                         </Td>
                         <Td>
                           <p>{ev.restaurant?.name}</p>

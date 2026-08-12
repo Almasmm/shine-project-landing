@@ -88,7 +88,7 @@ export default function Suppliers() {
                     <Td className="max-w-[180px] truncate text-stone">{s.categories || '—'}</Td>
                     <Td>
                       <p>{s.contact_person || '—'}</p>
-                      <p className="text-[12px] text-mist">{s.phone}</p>
+                      <p className="whitespace-nowrap text-[12px] text-mist">{s.phone}</p>
                     </Td>
                     <Td className="text-right font-medium"><Money value={s.purchase_total} /></Td>
                     <Td className="text-right">

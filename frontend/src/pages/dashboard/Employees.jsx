@@ -104,7 +104,7 @@ export default function Employees() {
                           </span>
                           <div>
                             <p className="font-medium">{e.name}</p>
-                            <p className="text-[12px] text-mist">{e.phone || '—'}</p>
+                            <p className="whitespace-nowrap text-[12px] text-mist">{e.phone || '—'}</p>
                           </div>
                         </div>
                       </Td>
