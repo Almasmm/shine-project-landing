@@ -45,7 +45,7 @@ export default function Overview() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Обзор ресторанной группы</h1>
+        <h1 className="font-serif text-[30px] font-medium text-espresso">Обзор ресторанной группы</h1>
         <p className="mt-1 text-[13.5px] text-stone">
           {overview.data
             ? `Период: ${formatDateShort(overview.data.period.from)} — ${formatDateShort(overview.data.period.to)}`

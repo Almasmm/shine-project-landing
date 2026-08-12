@@ -24,7 +24,7 @@ export function KpiCard({ label, value, previous, format = 'money', invert = fal
 
   return (
     <Card className="p-4 transition-shadow hover:shadow-card-hover">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-stone">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-dark">{label}</p>
       <p className="tabular-nums mt-1.5 text-[24px] font-semibold leading-none tracking-[-0.02em] text-espresso">
         {fmt(value)}
       </p>
@@ -60,7 +60,7 @@ export function ChartCard({ title, subtitle, action, children, className, loadin
     <Card className={cn('flex flex-col', className)}>
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div>
-          <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-espresso">{title}</h3>
+          <h3 className="font-serif text-[19px] font-medium text-espresso">{title}</h3>
           {subtitle && <p className="mt-0.5 text-[12.5px] text-stone">{subtitle}</p>}
         </div>
         {action}

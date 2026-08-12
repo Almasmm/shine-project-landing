@@ -83,16 +83,16 @@ export default function DashboardLayout() {
   }, [location.pathname])
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-[#201f1d] text-[#e9e7e2]">
+    <div className="flex h-full flex-col bg-[#0F0F0F] text-[#F5F0E8]">
       {/* Brand */}
       <div className={cn('flex items-center gap-2.5 px-4 pb-2 pt-5', collapsed && 'justify-center px-2')}>
-        <Link to="/dashboard" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#a07c4a] text-[15px] font-bold text-white">
+        <Link to="/dashboard" className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#C9A84C] font-serif text-[16px] font-medium text-[#0F0F0F]">
           M
         </Link>
         {!collapsed && (
           <div className="min-w-0">
-            <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em]">Maison Group</p>
-            <p className="text-[10px] uppercase tracking-[0.14em] text-[#8a877f]">Operating System</p>
+            <p className="truncate font-serif text-[16px] uppercase" style={{ letterSpacing: '3px' }}>Maison</p>
+            <p className="text-[9.5px] uppercase tracking-[0.2em] text-[#847f74]">Operating System</p>
           </div>
         )}
       </div>
@@ -103,7 +103,7 @@ export default function DashboardLayout() {
             collapsed ? (
               <div key={i} className="mx-2 my-2.5 border-t border-white/8" />
             ) : (
-              <p key={i} className="px-2.5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#767369]">
+              <p key={i} className="px-2.5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#6e6a5f]">
                 {item.divider}
               </p>
             )
@@ -120,14 +120,14 @@ export default function DashboardLayout() {
                   collapsed && 'justify-center px-0 py-2',
                   isActive
                     ? 'bg-white/[0.07] text-white'
-                    : 'text-[#a3a099] hover:bg-white/[0.04] hover:text-[#e9e7e2]'
+                    : 'text-[#a19d93] hover:bg-white/[0.04] hover:text-[#F5F0E8]'
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  {isActive && <span className="absolute left-0 top-1/2 h-4 w-[2.5px] -translate-y-1/2 rounded-full bg-[#c2a478]" />}
-                  <item.icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-[#c2a478]' : 'text-[#8a877f] group-hover:text-[#c9c6bf]')} />
+                  {isActive && <span className="absolute left-0 top-1/2 h-4 w-[2.5px] -translate-y-1/2 rounded-full bg-[#C9A84C]" />}
+                  <item.icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-[#C9A84C]' : 'text-[#847f74] group-hover:text-[#e0dbd0]')} />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </>
               )}
@@ -139,13 +139,13 @@ export default function DashboardLayout() {
       {/* User */}
       <div className={cn('border-t border-white/8 px-3 py-3', collapsed && 'px-2')}>
         <div className={cn('flex items-center gap-2.5', collapsed && 'flex-col gap-2')}>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12px] font-semibold text-[#c2a478]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12px] font-semibold text-[#C9A84C]">
             {user?.name?.slice(0, 1)}
           </div>
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-[12.5px] font-medium">{user?.name}</p>
-              <p className="truncate text-[11px] text-[#8a877f]">{user?.position || user?.role}</p>
+              <p className="truncate text-[11px] text-[#847f74]">{user?.position || user?.role}</p>
             </div>
           )}
           <button
@@ -154,7 +154,7 @@ export default function DashboardLayout() {
               navigate('/login')
             }}
             title="Выйти"
-            className="rounded-md p-1.5 text-[#8a877f] transition-colors hover:bg-white/8 hover:text-white cursor-pointer"
+            className="rounded-md p-1.5 text-[#847f74] transition-colors hover:bg-white/8 hover:text-white cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>

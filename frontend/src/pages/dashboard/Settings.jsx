@@ -27,7 +27,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Настройки</h1>
+        <h1 className="font-serif text-[30px] font-medium text-espresso">Настройки</h1>
         <p className="mt-1 text-[13.5px] text-stone">Компания, доступы и системный журнал</p>
       </div>
 

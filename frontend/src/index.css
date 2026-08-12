@@ -12,24 +12,34 @@
   /* `white` is themed: surfaces written as bg-white follow dark mode. */
   --color-white: #ffffff;
 
-  /* Neutral scale */
-  --color-ivory: #f7f7f5;      /* app background — warm off-white */
-  --color-cream: #f1f0ed;      /* subtle fill: hover, wells, skeletons */
-  --color-linen: #ececea;      /* deeper fill */
-  --color-champagne: #e7e2d6;  /* accent-tinted fill (selected) */
-  --color-sand: #d8d6d0;       /* strong border */
-  --color-espresso: #1c1b19;   /* primary text / primary button */
-  --color-walnut: #45433e;     /* body text */
-  --color-charcoal: #201f1d;   /* sidebar surface */
-  --color-ink: #141311;        /* deepest */
-  --color-graphite: #2a2926;   /* sidebar hover */
-  --color-stone: #6f6d66;      /* secondary text */
-  --color-mist: #a3a19a;       /* tertiary text */
+  /* Neutral scale — same family as the public site */
+  --color-ivory: #faf8f3;      /* app background — landing cream */
+  --color-cream: #f2ede2;      /* subtle fill: hover, wells, skeletons */
+  --color-linen: #ebe4d6;      /* deeper fill */
+  --color-champagne: #f0e6d0;  /* accent-tinted fill (selected) */
+  --color-sand: #ddd3bd;       /* border — warm, slightly golden */
+  --color-espresso: #1a1917;   /* primary text / primary button */
+  --color-walnut: #46433d;     /* body text */
+  --color-charcoal: #0f0f0f;   /* sidebar surface — landing black */
+  --color-ink: #0a0a09;        /* deepest */
+  --color-graphite: #1b1b19;   /* sidebar hover */
+  --color-stone: #6e6a61;      /* secondary text */
+  --color-mist: #a09b90;       /* tertiary text */
 
-  /* Accent — muted bronze. Active states, selection, brand mark. */
-  --color-gold: #a07c4a;
-  --color-gold-light: #c2a478;
-  --color-gold-dark: #86653a;
+  /* Accent — the landing gold. Active states, selection, brand mark. */
+  --color-gold: #c9a84c;
+  --color-gold-light: #dcc282;
+  --color-gold-dark: #8a6d33;
+
+  /* Sharp edges everywhere (matches the landing). `rounded-full` still round. */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
 
   /* Semantic */
   --color-profit: #1f7a4d;
@@ -47,10 +57,10 @@
   --font-serif: 'Cormorant Garamond', Georgia, serif;
 
   /* Elevation: borders separate surfaces; shadows only for floating layers. */
-  --shadow-card: 0 0 0 1px rgb(28 27 25 / 0.055);
-  --shadow-card-hover: 0 0 0 1px rgb(28 27 25 / 0.09), 0 2px 8px rgb(28 27 25 / 0.05);
-  --shadow-modal: 0 0 0 1px rgb(28 27 25 / 0.06), 0 16px 48px rgb(20 19 17 / 0.16);
-  --shadow-pop: 0 0 0 1px rgb(28 27 25 / 0.06), 0 8px 24px rgb(20 19 17 / 0.10);
+  --shadow-card: 0 0 0 1px rgb(201 168 76 / 0.22);
+  --shadow-card-hover: 0 0 0 1px rgb(201 168 76 / 0.5), 0 2px 10px rgb(26 25 23 / 0.06);
+  --shadow-modal: 0 0 0 1px rgb(201 168 76 / 0.3), 0 16px 48px rgb(10 10 9 / 0.28);
+  --shadow-pop: 0 0 0 1px rgb(201 168 76 / 0.28), 0 8px 24px rgb(10 10 9 / 0.16);
 
   --animate-fade-in: fade-in 0.16s ease both;
   --animate-fade-up: fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -115,9 +125,9 @@ body {
   --color-stone: #98968f;
   --color-mist: #6b6963;
 
-  --color-gold: #b9975f;
-  --color-gold-light: #96794a;
-  --color-gold-dark: #cfb283;
+  --color-gold: #c9a84c;
+  --color-gold-light: #a2853a;
+  --color-gold-dark: #ddc17e;
 
   --color-profit: #4caf7d;
   --color-profit-soft: #1d2b23;
@@ -128,10 +138,10 @@ body {
   --color-info: #7d9cc4;
   --color-info-soft: #1f2733;
 
-  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.07);
-  --shadow-card-hover: 0 0 0 1px rgb(255 255 255 / 0.11), 0 2px 8px rgb(0 0 0 / 0.3);
-  --shadow-modal: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px rgb(0 0 0 / 0.5);
-  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 0 0 1px rgb(201 168 76 / 0.18);
+  --shadow-card-hover: 0 0 0 1px rgb(201 168 76 / 0.36), 0 2px 8px rgb(0 0 0 / 0.3);
+  --shadow-modal: 0 0 0 1px rgb(201 168 76 / 0.26), 0 16px 48px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 0 0 1px rgb(201 168 76 / 0.24), 0 8px 24px rgb(0 0 0 / 0.4);
 
   color-scheme: dark;
 }

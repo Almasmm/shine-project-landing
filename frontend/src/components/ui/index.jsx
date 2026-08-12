@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
  */
 const buttonVariants = {
   primary: 'bg-espresso text-ivory hover:opacity-90 disabled:bg-mist',
-  gold: 'bg-gold text-white hover:bg-gold-dark disabled:bg-sand',
+  gold: 'bg-gold text-[#0F0F0F] hover:opacity-90 disabled:bg-sand',
   outline: 'border border-sand bg-white text-espresso hover:border-stone/60 hover:bg-cream/60',
   ghost: 'text-walnut hover:bg-cream hover:text-espresso',
   danger: 'bg-loss text-white hover:opacity-90',
@@ -20,16 +20,16 @@ export const Button = forwardRef(function Button(
   ref
 ) {
   const sizes = {
-    sm: 'h-8 px-3 text-[13px]',
-    md: 'h-9 px-4 text-[13.5px]',
-    lg: 'h-11 px-6 text-[14.5px]',
+    sm: 'h-8 px-3 text-[11px]',
+    md: 'h-9 px-4 text-[11.5px]',
+    lg: 'h-11 px-7 text-[12px]',
     icon: 'h-9 w-9',
   }
   return (
     <button
       ref={ref}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer select-none whitespace-nowrap',
+        'inline-flex items-center justify-center gap-1.5 font-semibold uppercase tracking-[0.1em] transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer select-none whitespace-nowrap',
         buttonVariants[variant],
         sizes[size],
         className
@@ -61,7 +61,7 @@ export function CardHeader({ title, subtitle, action, className }) {
   return (
     <div className={cn('flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-1', className)}>
       <div>
-        <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-espresso">{title}</h3>
+        <h3 className="font-serif text-[19px] font-medium text-espresso">{title}</h3>
         {subtitle && <p className="mt-0.5 text-[12.5px] text-stone">{subtitle}</p>}
       </div>
       {action}
@@ -149,7 +149,7 @@ export function Badge({ tone = 'neutral', className, children }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-[11.5px] font-medium leading-none',
+        'inline-flex items-center gap-1 whitespace-nowrap px-2 py-[4px] text-[10.5px] font-semibold uppercase tracking-[0.08em] leading-none',
         badgeTones[tone],
         className
       )}
@@ -173,7 +173,7 @@ export function Dialog({ open, onOpenChange, title, description, children, wide 
         >
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <DialogPrimitive.Title className="text-[16px] font-semibold tracking-[-0.01em] text-espresso">
+              <DialogPrimitive.Title className="font-serif text-[24px] font-medium text-espresso">
                 {title}
               </DialogPrimitive.Title>
               {description && (
@@ -226,11 +226,11 @@ export function LoadingState({ rows = 4 }) {
 export function EmptyState({ title = 'Пока пусто', description, action, icon: Icon = Inbox }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cream">
-        <Icon className="h-4.5 w-4.5 text-stone" />
+      <div className="flex h-10 w-10 items-center justify-center border border-gold/30">
+        <Icon className="h-4.5 w-4.5 text-gold-dark" />
       </div>
       <div>
-        <p className="text-[14px] font-medium text-espresso">{title}</p>
+        <p className="font-serif text-[19px] font-medium text-espresso">{title}</p>
         {description && <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-stone">{description}</p>}
       </div>
       {action}
@@ -292,7 +292,7 @@ export function Th({ className, children, ...props }) {
   return (
     <th
       className={cn(
-        'sticky top-0 z-10 whitespace-nowrap border-b border-espresso/8 bg-white px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-stone first:pl-5 last:pr-5',
+        'sticky top-0 z-10 whitespace-nowrap border-b border-gold/25 bg-white px-3.5 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-gold-dark first:pl-5 last:pr-5',
         className
       )}
       {...props}
@@ -306,7 +306,7 @@ export function Td({ className, children, ...props }) {
   return (
     <td
       className={cn(
-        'border-b border-espresso/5 px-3.5 py-2.5 align-middle text-[13px] leading-snug text-espresso first:pl-5 last:pr-5',
+        'border-b border-espresso/6 px-3.5 py-2.5 align-middle text-[13px] leading-snug text-espresso first:pl-5 last:pr-5',
         className
       )}
       {...props}

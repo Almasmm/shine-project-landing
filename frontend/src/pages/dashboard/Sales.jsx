@@ -184,7 +184,7 @@ function SalesHeader({ tab, setTab }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Продажи</h1>
+        <h1 className="font-serif text-[30px] font-medium text-espresso">Продажи</h1>
         <p className="mt-1 text-[13.5px] text-stone">Выручка, аналитика и работа с чеками</p>
       </div>
       <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
