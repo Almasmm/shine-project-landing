@@ -21,8 +21,6 @@ const NAV_LINKS = [
   ['#restaurants', 'Рестораны'],
   ['#menu', 'Кухня'],
   ['#private', 'Мероприятия'],
-  ['#cellar', 'Вино'],
-  ['#press', 'Пресса'],
   ['#location', 'Контакты'],
 ]
 
@@ -322,7 +320,7 @@ export default function Landing() {
             ['photo-1577219491135-ce391730fb2c', 'Кухня'],
             ['photo-1510812431401-41d2bd2722f3', 'Винный погреб'],
             ['photo-1506976785307-8732e854ad03', 'Продукты'],
-            ['photo-1519225421980-715cb0215aed', 'Банкет'],
+            ['photo-1464366400600-7168b8af9bc3', 'Банкет'],
           ].map(([id, caption]) => (
             <div key={id} className="group relative overflow-hidden">
               <img
@@ -369,58 +367,10 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ---------------------------------------------------------- CELLAR --- */}
-      <section id="cellar" className="py-28 text-center" style={{ background: CREAM }}>
-        <div className="mx-auto max-w-6xl px-5">
-          <SectionLabel>Винная программа</SectionLabel>
-          <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">Винный погреб</h2>
-          <p className="mt-3 text-[13px] uppercase tracking-[0.2em] text-[#1a1917]/50">
-            2 000+ бутылок · Старый Свет · Натуральные и биодинамические
-          </p>
-          <GoldLine className="mt-7" />
-
-          <div className="mx-auto mt-14 grid max-w-4xl gap-10 md:grid-cols-3">
-            {[
-              ['По бокалам', '12 позиций в ротации, обновляются еженедельно под текущее меню', 'от 4 500 ₸'],
-              ['Выбор сомелье', 'Винное путешествие, собранное командой под дегустационный сет', '24 000 ₸ на гостя'],
-              ['Частный погреб', 'Резервная карта: редкие вертикали и коллекционные миллезимы', 'по запросу'],
-            ].map(([title, text, price]) => (
-              <div key={title}>
-                <h3 className="font-serif text-[22px] font-medium">{title}</h3>
-                <p className="mt-3 text-[13.5px] font-light leading-relaxed text-[#1a1917]/65">{text}</p>
-                <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.14em]" style={{ color: '#8a6d33' }}>{price}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mx-auto mt-16 grid max-w-4xl grid-cols-2 gap-x-8 gap-y-4 border-y py-8 md:grid-cols-4" style={{ borderColor: '#C9A84C40' }}>
-            {[
-              ['Barolo, Giacomo Conterno', '2021 · 68 000 ₸'],
-              ['Pouilly-Fumé, Dagueneau', '2022 · 52 000 ₸'],
-              ['Châteauneuf-du-Pape, Rayas', '2020 · 130 000 ₸'],
-              ['Krug Grande Cuvée', 'NV · 150 000 ₸'],
-            ].map(([name, detail]) => (
-              <div key={name}>
-                <p className="font-serif text-[15.5px] leading-snug">{name}</p>
-                <p className="mt-1 text-[11.5px] uppercase tracking-[0.12em] text-[#1a1917]/50">{detail}</p>
-              </div>
-            ))}
-          </div>
-
-          <button
-            onClick={() => goTo('#booking')}
-            className="group mt-10 inline-flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold uppercase tracking-[0.16em] transition-opacity hover:opacity-70"
-            style={{ color: '#8a6d33' }}
-          >
-            Забронировать винный ужин <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </button>
-        </div>
-      </section>
-
       {/* --------------------------------------------------- PRIVATE DINING --- */}
       <section id="private" className="relative flex min-h-[85vh] items-center overflow-hidden">
         <img
-          src={img('photo-1464366400600-7168b8af9bc3', 2200)}
+          src={img('photo-1519225421980-715cb0215aed', 2200)}
           alt="Приватный зал с длинным столом"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -447,30 +397,6 @@ export default function Landing() {
           >
             Обсудить мероприятие
           </button>
-        </div>
-      </section>
-
-      {/* ----------------------------------------------------------- PRESS --- */}
-      <section id="press" className="py-24 text-center" style={{ background: DARK }}>
-        <div className="mx-auto max-w-6xl px-5">
-          <h2 className="font-serif text-4xl font-medium text-[#F5F0E8]">Признание</h2>
-          <GoldLine className="mt-6" />
-          <div className="mt-14 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ['Esquire Kazakhstan', '«Мастер-класс сезонной сдержанности»'],
-              ['Ресторанная премия GQ', 'Ресторан года — Aurum, 2024'],
-              ['Forbes Kazakhstan', '«Лучшая винная карта страны» — The Cellar'],
-              ['World Culinary Awards', 'Номинант — Лучший ресторан Центральной Азии, 2025'],
-            ].map(([source, quote]) => (
-              <div key={source}>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em]" style={{ color: GOLD }}>{source}</p>
-                <p className="mt-3 font-serif text-[18px] italic leading-relaxed text-[#F5F0E8]/85">{quote}</p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-12 text-[10.5px] uppercase tracking-[0.2em] text-[#F5F0E8]/30">
-            Демонстрационный проект — упоминания вымышлены
-          </p>
         </div>
       </section>
 

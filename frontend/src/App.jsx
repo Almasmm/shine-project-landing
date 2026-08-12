@@ -6,8 +6,9 @@ import { FiltersProvider } from '@/context/FiltersContext'
 import DashboardLayout from '@/layouts/DashboardLayout'
 import { LoadingState } from '@/components/ui'
 
-// Public site is a single immersive landing page.
+// Public site: immersive landing + per-restaurant pages.
 import Landing from '@/pages/public/Landing'
+const RestaurantPage = lazy(() => import('@/pages/public/RestaurantPage'))
 
 // Auth
 const Login = lazy(() => import('@/pages/auth/Login'))
@@ -71,7 +72,7 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           {/* Legacy public URLs collapse into landing sections */}
           <Route path="/restaurants" element={<Navigate to="/#restaurants" replace />} />
-          <Route path="/restaurants/:slug" element={<Navigate to="/#restaurants" replace />} />
+          <Route path="/restaurants/:slug" element={<RestaurantPage />} />
           <Route path="/events" element={<Navigate to="/#booking" replace />} />
           <Route path="/about" element={<Navigate to="/#philosophy" replace />} />
           <Route path="/contacts" element={<Navigate to="/#location" replace />} />

@@ -48,6 +48,14 @@ class ErpUpgradeSeeder extends Seeder
             'service_charge_percent' => 0,
         ])]);
 
+        // Public site shows exactly three restaurants, two active halls each.
+        Restaurant::whereIn('slug', ['kokoro', 'fiorentina', 'the-cellar'])->update(['is_active' => false]);
+        foreach (Restaurant::where('is_active', true)->get() as $r) {
+            foreach ($r->eventSpaces()->orderBy('id')->get()->values() as $i => $space) {
+                $space->update(['is_active' => $i < 2]);
+            }
+        }
+
         // KPI targets per restaurant
         foreach ($restaurants as $i => $r) {
             if (! $r->targets) {
