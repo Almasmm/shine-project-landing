@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Lightbox from '@/components/public/Lightbox'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { Menu as MenuIcon, X, ChevronDown, ArrowRight, MapPin, Clock, Users } from 'lucide-react'
@@ -19,7 +20,6 @@ const CREAM = '#FAF8F3'
 
 const NAV_LINKS = [
   ['#restaurants', 'Рестораны'],
-  ['#menu', 'Кухня'],
   ['#private', 'Мероприятия'],
   ['#location', 'Контакты'],
 ]
@@ -41,7 +41,26 @@ function SectionLabel({ children }) {
 export default function Landing() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [activeSection, setActiveSection] = useState('')
+  const [lightbox, setLightbox] = useState(null)
   const location = useLocation()
+
+  // Scrollspy: highlight the nav link of the section in view.
+  useEffect(() => {
+    const ids = NAV_LINKS.map(([hash]) => hash.slice(1))
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting)
+        if (visible.length) setActiveSection('#' + visible[0].target.id)
+      },
+      { rootMargin: '-30% 0px -60% 0px' }
+    )
+    ids.forEach((id) => {
+      const el = document.getElementById(id)
+      if (el) observer.observe(el)
+    })
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     document.title = 'Maison Group — рестораны и частные мероприятия в Алматы'
@@ -88,7 +107,10 @@ export default function Landing() {
               <button
                 key={hash}
                 onClick={() => goTo(hash)}
-                className="cursor-pointer text-[12px] font-medium uppercase tracking-[0.14em] text-white/70 transition-colors hover:text-white"
+                className={cn(
+                  'cursor-pointer text-[12px] font-medium uppercase tracking-[0.14em] transition-colors hover:text-white',
+                  activeSection === hash ? 'text-[#C9A84C]' : 'text-white/70'
+                )}
               >
                 {label}
               </button>
@@ -162,11 +184,11 @@ export default function Landing() {
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <button
-              onClick={() => goTo('#menu')}
+              onClick={() => goTo('#restaurants')}
               className="cursor-pointer border px-7 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-all hover:bg-white/10"
               style={{ borderColor: GOLD }}
             >
-              Дегустационное меню
+              Наши рестораны
             </button>
             <button
               onClick={() => goTo('#booking')}
@@ -257,57 +279,17 @@ export default function Landing() {
                     >
                       Меню и галерея
                     </Link>
-                    <button
-                      onClick={() => goTo('#booking')}
+                    <Link
+                      to={`/?restaurant=${r.id}#booking`}
                       className="cursor-pointer border-b border-transparent pb-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#1a1917]/60 transition-colors hover:text-[#1a1917]"
                     >
                       Провести событие
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------------ MENU --- */}
-      <section id="menu" className="py-28 text-center" style={{ background: '#F5F0E8' }}>
-        <div className="mx-auto max-w-[680px] px-6">
-          <SectionLabel>Гастрономия группы</SectionLabel>
-          <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">Дегустационный сет Aurum</h2>
-          <p className="mt-2 text-[13px] uppercase tracking-[0.2em] text-[#1a1917]/50">Осень · 7 подач</p>
-
-          <div className="mt-14 space-y-10">
-            {[
-              ['Амюз-буш', 'Велюте из томленого картофеля, трюфельная пена, масло чеснока', null],
-              ['Первая подача', 'Тартар из говядины, каперсы, хлеб на закваске', 'Просекко Extra Brut, Вальдоббьядене'],
-              ['Вторая подача', 'Севиче из сибаса, юдзу, авокадо', 'Санкт-Урбан Рислинг, Мозель 2023'],
-              ['Рыбная подача', 'Осетрина, соус из кумыса, полынь', 'Мерсо, Бургундия 2022'],
-              ['Основная подача', 'Томленая ягнятина, печеный инжир, жю', 'Шамболь-Мюзиньи 2021'],
-              ['Пре-десерт', 'Сорбет из облепихи, гранита из шампанского', null],
-              ['Десерт', 'Крем-брюле с горным медом, копченая соль', 'Баньюльс, Руссильон 2020'],
-            ].map(([course, dish, wine]) => (
-              <div key={course}>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.3em]" style={{ color: GOLD }}>{course}</p>
-                <p className="mt-2.5 font-serif text-[21px] leading-snug">{dish}</p>
-                {wine && <p className="mt-1.5 text-[12.5px] font-light italic text-[#1a1917]/55">Винная пара — {wine}</p>}
-                <div className="mx-auto mt-8 h-px w-[36px] bg-[#C9A84C]/40" />
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 space-y-1.5 text-[13.5px] text-[#1a1917]/70">
-            <p>Сет из 7 подач — <span className="font-medium text-[#1a1917]">45 000 ₸</span> на гостя</p>
-            <p>Винное сопровождение — 24 000 ₸ · Вегетарианский сет — по запросу</p>
-          </div>
-          <button
-            onClick={() => goTo('#booking')}
-            className="mt-10 cursor-pointer px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
-            style={{ background: GOLD }}
-          >
-            Забронировать дегустацию
-          </button>
         </div>
       </section>
 
@@ -321,8 +303,8 @@ export default function Landing() {
             ['photo-1510812431401-41d2bd2722f3', 'Винный погреб'],
             ['photo-1506976785307-8732e854ad03', 'Продукты'],
             ['photo-1464366400600-7168b8af9bc3', 'Банкет'],
-          ].map(([id, caption]) => (
-            <div key={id} className="group relative overflow-hidden">
+          ].map(([id, caption], i) => (
+            <button key={id} onClick={() => setLightbox(i)} className="group relative cursor-pointer overflow-hidden">
               <img
                 src={img(id, 600)}
                 alt={caption}
@@ -332,7 +314,7 @@ export default function Landing() {
               <div className="absolute inset-0 flex items-end bg-black/0 p-2.5 opacity-0 transition-all duration-300 group-hover:bg-black/45 group-hover:opacity-100">
                 <p className="text-[10px] uppercase tracking-[0.14em] text-white">{caption}</p>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </section>
@@ -464,6 +446,22 @@ export default function Landing() {
 
       {/* ---------------------------------------------------------- FOOTER --- */}
       <Footer />
+
+      {lightbox !== null && (
+        <Lightbox
+          images={[
+            'photo-1432139555190-58524dae6a55',
+            'photo-1550966871-3ed3cdb5ed0c',
+            'photo-1577219491135-ce391730fb2c',
+            'photo-1510812431401-41d2bd2722f3',
+            'photo-1506976785307-8732e854ad03',
+            'photo-1464366400600-7168b8af9bc3',
+          ].map((id) => img(id, 1800))}
+          index={lightbox}
+          onIndex={setLightbox}
+          onClose={() => setLightbox(null)}
+        />
+      )}
 
       {/* Mobile sticky reserve bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 p-3 md:hidden">
