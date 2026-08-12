@@ -1,0 +1,82 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  /* Palette — luxury hospitality */
+  --color-ivory: #faf7f2;
+  --color-cream: #f3eee5;
+  --color-champagne: #e8ddc8;
+  --color-sand: #d9cdb4;
+  --color-gold: #b08d4f;
+  --color-gold-light: #cbae7a;
+  --color-gold-dark: #8f6f38;
+  --color-espresso: #2b211a;
+  --color-walnut: #4a3a2d;
+  --color-charcoal: #1c1a17;
+  --color-ink: #121110;
+  --color-graphite: #26231f;
+  --color-stone: #8a8377;
+  --color-mist: #b5aea2;
+  --color-linen: #efe9dd;
+
+  /* Financial semantics */
+  --color-profit: #3d7a55;
+  --color-profit-soft: #e8f1ea;
+  --color-loss: #a34d44;
+  --color-loss-soft: #f5e9e7;
+  --color-warn: #a3803c;
+  --color-warn-soft: #f4edde;
+
+  /* Fonts */
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(28 26 23 / 0.04), 0 4px 16px rgb(28 26 23 / 0.05);
+  --shadow-card-hover: 0 2px 4px rgb(28 26 23 / 0.06), 0 12px 32px rgb(28 26 23 / 0.10);
+  --shadow-modal: 0 8px 40px rgb(18 17 16 / 0.22);
+
+  --animate-fade-in: fade-in 0.4s ease both;
+  --animate-fade-up: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--color-ivory);
+  color: var(--color-espresso);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-champagne);
+  color: var(--color-espresso);
+}
+
+/* Thin elegant scrollbar */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(138 131 119 / 0.35); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(138 131 119 / 0.55); }
+
+/* Number readability in finance tables */
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Focus ring */
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
