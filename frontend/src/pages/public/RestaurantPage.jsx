@@ -21,26 +21,6 @@ function GoldLine({ className }) {
   return <div className={cn('mx-auto h-px w-[60px]', className)} style={{ background: GOLD }} />
 }
 
-/** Menu category filter chip — sharp edges, gold fill when active. */
-function FilterChip({ active, onClick, label, count }) {
-  return (
-    <button
-      onClick={onClick}
-      className="cursor-pointer border px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-all"
-      style={{
-        borderColor: active ? GOLD : '#1a191722',
-        background: active ? GOLD : 'transparent',
-        color: active ? '#0F0F0F' : '#1a1917aa',
-      }}
-    >
-      {label}
-      <span className="ml-2 text-[10.5px]" style={{ color: active ? '#0F0F0F99' : '#1a191755' }}>
-        {count}
-      </span>
-    </button>
-  )
-}
-
 export default function RestaurantPage() {
   const { slug } = useParams()
   const [scrolled, setScrolled] = useState(false)
@@ -66,8 +46,14 @@ export default function RestaurantPage() {
   }, [r])
 
   const menuGroups = r?.menu || []
-  const totalDishes = menuGroups.reduce((sum, g) => sum + g.items.length, 0)
-  const visibleGroups = category === 'all' ? menuGroups : menuGroups.filter((g) => g.category === category)
+  // Default to the first category once the menu arrives.
+  useEffect(() => {
+    if (menuGroups.length && !menuGroups.some((g) => g.category === category)) {
+      setCategory(menuGroups[0].category)
+    }
+  }, [menuGroups, category])
+
+  const activeGroup = menuGroups.find((g) => g.category === category) || menuGroups[0]
 
   if (isError) {
     return (
@@ -91,9 +77,10 @@ export default function RestaurantPage() {
             <ArrowLeft className="h-4 w-4" />
             <span className="font-serif text-[19px] uppercase" style={{ letterSpacing: '4px' }}>Maison</span>
           </Link>
+          {/* Hidden on small screens — the sticky bottom bar covers mobile. */}
           <Link
             to={r ? `/?restaurant=${r.id}#booking` : '/#booking'}
-            className="border px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
+            className="hidden border px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F] md:block"
             style={{ borderColor: GOLD, color: GOLD }}
           >
             Забронировать событие
@@ -154,42 +141,44 @@ export default function RestaurantPage() {
                 <GoldLine className="mt-7" />
               </div>
 
-              {/* Category filter */}
-              {menuGroups.length > 1 && (
-                <div className="mt-10 flex flex-wrap items-center justify-center gap-2.5">
-                  <FilterChip
-                    active={category === 'all'}
-                    onClick={() => setCategory('all')}
-                    label="Все блюда"
-                    count={totalDishes}
-                  />
-                  {menuGroups.map((g) => (
-                    <FilterChip
-                      key={g.category}
-                      active={category === g.category}
-                      onClick={() => setCategory(g.category)}
-                      label={g.category}
-                      count={g.items.length}
-                    />
-                  ))}
-                </div>
-              )}
+              {menuGroups.length ? (
+                <div className="mt-14 grid gap-10 lg:grid-cols-[210px_1fr] lg:gap-16">
+                  {/* Categories — sticky sidebar on desktop, chips on mobile */}
+                  <aside className="lg:sticky lg:top-28 lg:self-start">
+                    <p className="mb-4 hidden text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#1a1917]/40 lg:block">
+                      Категории
+                    </p>
+                    <div className="flex flex-wrap gap-2 lg:flex-col lg:gap-0">
+                      {menuGroups.map((g) => {
+                        const active = g.category === activeGroup?.category
+                        return (
+                          <button
+                            key={g.category}
+                            onClick={() => setCategory(g.category)}
+                            className={cn(
+                              'cursor-pointer border px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-all',
+                              'lg:w-full lg:border-0 lg:border-l-2 lg:py-3 lg:pl-4 lg:pr-2 lg:text-left',
+                              active
+                                ? 'border-[#C9A84C] bg-[#C9A84C] text-[#0F0F0F] lg:bg-transparent lg:text-[#8a6d33]'
+                                : 'border-[#1a191722] text-[#1a1917aa] hover:border-[#C9A84C60] lg:border-[#1a191718] lg:hover:text-[#1a1917]'
+                            )}
+                          >
+                            <span className="flex items-center justify-between gap-3">
+                              {g.category}
+                              <span className={cn('text-[10.5px]', active ? 'text-[#0F0F0F99] lg:text-[#8a6d3399]' : 'text-[#1a191755]')}>
+                                {g.items.length}
+                              </span>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </aside>
 
-              <div className="mt-14 space-y-16">
-                {visibleGroups.map((group) => (
-                  <div key={group.category}>
-                    {/* The chip already names the category when one is selected. */}
-                    {category === 'all' && (
-                      <div className="mb-8 flex items-center gap-5">
-                        <span className="h-px flex-1" style={{ background: '#C9A84C40' }} />
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.3em]" style={{ color: GOLD }}>
-                          {group.category}
-                        </p>
-                        <span className="h-px flex-1" style={{ background: '#C9A84C40' }} />
-                      </div>
-                    )}
-                    <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-                      {group.items.map((dish) => (
+                  {/* Dishes of the selected category */}
+                  <div>
+                    <div className="grid gap-8 sm:grid-cols-2 xl:grid-cols-3">
+                      {(activeGroup?.items || []).map((dish) => (
                         <div key={dish.id} className="group bg-white" style={{ boxShadow: '0 0 0 1px #C9A84C30' }}>
                           {dish.image && (
                             <div className="overflow-hidden">
@@ -218,11 +207,13 @@ export default function RestaurantPage() {
                       ))}
                     </div>
                   </div>
-                ))}
-                {!menuGroups.length && (
-                  <p className="text-center text-[14px] text-[#1a1917]/60">Меню сезона обновляется — уточните у менеджера.</p>
-                )}
-              </div>
+                </div>
+              ) : (
+                <p className="mt-14 text-center text-[14px] text-[#1a1917]/60">
+                  Меню сезона обновляется — уточните у менеджера.
+                </p>
+              )}
+
               <p className="mt-12 text-center text-[12.5px] font-light text-[#1a1917]/55">
                 Банкетные сеты и дегустационные меню — по запросу под ваше событие
               </p>
