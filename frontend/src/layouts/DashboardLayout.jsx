@@ -1,11 +1,12 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
-import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  LayoutDashboard, Store, CalendarRange, Receipt, ArrowDownToLine, ArrowUpFromLine,
+  LayoutDashboard, Store, CalendarRange, Receipt, Banknote, ArrowDownToLine, ArrowUpFromLine,
   BarChart3, Waves, Landmark, Boxes, ShoppingCart, Truck, ChefHat, Trash2,
   Users, Wallet, Scale, FileBarChart, Bell, Settings, Search, Menu as MenuIcon,
-  X, LogOut, ChevronDown, ArrowLeftRight, Check,
+  X, LogOut, ChevronDown, ArrowLeftRight, Check, PanelLeftClose, PanelLeft,
+  Moon, Sun, Plus, CalendarDays, ClipboardList, HandCoins,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -15,11 +16,13 @@ import { Input } from '@/components/ui'
 import { formatDateShort, formatTime } from '@/lib/format'
 
 const NAV = [
+  { divider: 'Обзор' },
   { to: '/dashboard', label: 'Обзор', icon: LayoutDashboard, end: true },
   { to: '/dashboard/restaurants', label: 'Рестораны', icon: Store },
   { to: '/dashboard/events', label: 'Мероприятия', icon: CalendarRange, permission: 'view_events' },
   { divider: 'Финансы' },
   { to: '/dashboard/sales', label: 'Продажи', icon: Receipt, permission: 'view_finance' },
+  { to: '/dashboard/shifts', label: 'Кассовые смены', icon: Banknote, permission: 'view_finance' },
   { to: '/dashboard/income', label: 'Доходы', icon: ArrowDownToLine, permission: 'view_finance' },
   { to: '/dashboard/expenses', label: 'Расходы', icon: ArrowUpFromLine, permission: 'view_finance' },
   { to: '/dashboard/pnl', label: 'P&L', icon: BarChart3, permission: 'view_reports' },
@@ -36,7 +39,7 @@ const NAV = [
   { divider: 'Команда' },
   { to: '/dashboard/employees', label: 'Сотрудники', icon: Users, permission: 'view_hr' },
   { to: '/dashboard/payroll', label: 'Зарплаты', icon: Wallet, permission: 'view_hr' },
-  { divider: 'Система' },
+  { divider: 'Управление' },
   { to: '/dashboard/reports', label: 'Отчеты', icon: FileBarChart, permission: 'view_reports' },
   { to: '/dashboard/settings', label: 'Настройки', icon: Settings },
 ]
@@ -45,7 +48,21 @@ export default function DashboardLayout() {
   const { user, logout, can } = useAuth()
   const { restaurantId, setRestaurantId, preset, setPreset, customRange, setCustomRange } = useFilters()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar_collapsed') === '1')
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const navigate = useNavigate()
+  const location = useLocation()
+
+  // Dark mode is scoped to the dashboard: the public site always stays light.
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+    return () => document.documentElement.classList.remove('dark')
+  }, [dark])
+
+  useEffect(() => {
+    localStorage.setItem('sidebar_collapsed', collapsed ? '1' : '0')
+  }, [collapsed])
 
   const { data: restaurants } = useQuery({
     queryKey: ['restaurants-list'],
@@ -58,60 +75,86 @@ export default function DashboardLayout() {
     [can]
   )
 
-  const sidebar = (
-    <div className="flex h-full flex-col bg-charcoal text-ivory">
-      <Link to="/dashboard" className="flex items-center gap-3 px-6 py-6">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gold font-serif text-lg font-semibold text-white">
-          M
-        </span>
-        <div>
-          <p className="font-serif text-[17px] font-semibold tracking-wide">Maison Group</p>
-          <p className="text-[11px] uppercase tracking-[0.18em] text-mist">Management</p>
-        </div>
-      </Link>
+  const currentPage = useMemo(() => {
+    const match = NAV.filter((i) => i.to).find((i) =>
+      i.end ? location.pathname === i.to : location.pathname.startsWith(i.to) && i.to !== '/dashboard'
+    )
+    return match?.label || 'Обзор'
+  }, [location.pathname])
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-6">
+  const sidebar = (
+    <div className="flex h-full flex-col bg-[#201f1d] text-[#e9e7e2]">
+      {/* Brand */}
+      <div className={cn('flex items-center gap-2.5 px-4 pb-2 pt-5', collapsed && 'justify-center px-2')}>
+        <Link to="/dashboard" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#a07c4a] text-[15px] font-bold text-white">
+          M
+        </Link>
+        {!collapsed && (
+          <div className="min-w-0">
+            <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em]">Maison Group</p>
+            <p className="text-[10px] uppercase tracking-[0.14em] text-[#8a877f]">Operating System</p>
+          </div>
+        )}
+      </div>
+
+      <nav className="flex-1 space-y-px overflow-y-auto overflow-x-hidden px-2.5 pb-4 pt-2">
         {nav.map((item, i) =>
           item.divider ? (
-            <p key={i} className="px-3 pb-1 pt-5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-mist/70">
-              {item.divider}
-            </p>
+            collapsed ? (
+              <div key={i} className="mx-2 my-2.5 border-t border-white/8" />
+            ) : (
+              <p key={i} className="px-2.5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#767369]">
+                {item.divider}
+              </p>
+            )
           ) : (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               onClick={() => setMobileOpen(false)}
+              title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors',
-                  isActive ? 'bg-gold/15 text-gold-light' : 'text-ivory/70 hover:bg-white/5 hover:text-ivory'
+                  'group relative flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium transition-colors duration-100',
+                  collapsed && 'justify-center px-0 py-2',
+                  isActive
+                    ? 'bg-white/[0.07] text-white'
+                    : 'text-[#a3a099] hover:bg-white/[0.04] hover:text-[#e9e7e2]'
                 )
               }
             >
-              <item.icon className="h-4.5 w-4.5 shrink-0" />
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  {isActive && <span className="absolute left-0 top-1/2 h-4 w-[2.5px] -translate-y-1/2 rounded-full bg-[#c2a478]" />}
+                  <item.icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-[#c2a478]' : 'text-[#8a877f] group-hover:text-[#c9c6bf]')} />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </>
+              )}
             </NavLink>
           )
         )}
       </nav>
 
-      <div className="border-t border-white/10 px-4 py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gold/20 text-[13px] font-semibold text-gold-light">
+      {/* User */}
+      <div className={cn('border-t border-white/8 px-3 py-3', collapsed && 'px-2')}>
+        <div className={cn('flex items-center gap-2.5', collapsed && 'flex-col gap-2')}>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12px] font-semibold text-[#c2a478]">
             {user?.name?.slice(0, 1)}
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13.5px] font-medium">{user?.name}</p>
-            <p className="truncate text-[11.5px] text-mist">{user?.position || user?.role}</p>
-          </div>
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-medium">{user?.name}</p>
+              <p className="truncate text-[11px] text-[#8a877f]">{user?.position || user?.role}</p>
+            </div>
+          )}
           <button
             onClick={async () => {
               await logout()
               navigate('/login')
             }}
             title="Выйти"
-            className="rounded-lg p-2 text-mist transition-colors hover:bg-white/10 hover:text-ivory cursor-pointer"
+            className="rounded-md p-1.5 text-[#8a877f] transition-colors hover:bg-white/8 hover:text-white cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -123,15 +166,22 @@ export default function DashboardLayout() {
   return (
     <div className="min-h-screen bg-ivory">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">{sidebar}</aside>
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block',
+          collapsed ? 'w-16' : 'w-60'
+        )}
+      >
+        {sidebar}
+      </aside>
 
       {/* Mobile drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-ink/60" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 animate-fade-in">{sidebar}</aside>
+          <div className="absolute inset-0 bg-ink/50" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-64 animate-fade-in">{sidebar}</aside>
           <button
-            className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-ivory"
+            className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white"
             onClick={() => setMobileOpen(false)}
           >
             <X className="h-5 w-5" />
@@ -139,8 +189,9 @@ export default function DashboardLayout() {
         </div>
       )}
 
-      <div className="lg:pl-64">
+      <div className={cn('transition-[padding] duration-200', collapsed ? 'lg:pl-16' : 'lg:pl-60')}>
         <Header
+          page={currentPage}
           restaurants={restaurants || []}
           restaurantId={restaurantId}
           setRestaurantId={setRestaurantId}
@@ -149,8 +200,13 @@ export default function DashboardLayout() {
           customRange={customRange}
           setCustomRange={setCustomRange}
           onMenu={() => setMobileOpen(true)}
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((c) => !c)}
+          dark={dark}
+          onToggleDark={() => setDark((d) => !d)}
+          can={can}
         />
-        <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-[1480px] px-4 py-5 sm:px-6 lg:px-7">
           <Outlet />
         </main>
       </div>
@@ -159,20 +215,37 @@ export default function DashboardLayout() {
 }
 
 /* ------------------------------------------------------------------ Header - */
-function Header({ restaurants, restaurantId, setRestaurantId, preset, setPreset, customRange, setCustomRange, onMenu }) {
+function Header({ page, restaurants, restaurantId, setRestaurantId, preset, setPreset, customRange, setCustomRange, onMenu, collapsed, onToggleCollapse, dark, onToggleDark, can }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-espresso/8 bg-ivory/90 backdrop-blur">
-      <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
-        <button onClick={onMenu} className="rounded-lg p-2 text-espresso hover:bg-cream lg:hidden cursor-pointer">
+    <header className="sticky top-0 z-20 border-b border-espresso/8 bg-ivory/85 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1480px] flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6 lg:px-7">
+        <button onClick={onMenu} className="rounded-md p-2 text-espresso hover:bg-cream lg:hidden cursor-pointer">
           <MenuIcon className="h-5 w-5" />
         </button>
+        <button
+          onClick={onToggleCollapse}
+          title={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
+          className="hidden rounded-md p-2 text-stone transition-colors hover:bg-cream hover:text-espresso lg:block cursor-pointer"
+        >
+          {collapsed ? <PanelLeft className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+        </button>
 
-        <RestaurantSelector restaurants={restaurants} value={restaurantId} onChange={setRestaurantId} />
-        <PeriodSelector preset={preset} setPreset={setPreset} customRange={customRange} setCustomRange={setCustomRange} />
+        <span className="hidden text-[13.5px] font-semibold tracking-[-0.01em] text-espresso md:block">{page}</span>
 
         <div className="ml-auto flex items-center gap-1.5">
+          <RestaurantSelector restaurants={restaurants} value={restaurantId} onChange={setRestaurantId} />
+          <PeriodSelector preset={preset} setPreset={setPreset} customRange={customRange} setCustomRange={setCustomRange} />
+          <div className="mx-1 hidden h-5 w-px bg-espresso/10 sm:block" />
+          <QuickCreate can={can} />
           <GlobalSearch />
           <NotificationBell />
+          <button
+            onClick={onToggleDark}
+            title={dark ? 'Светлая тема' : 'Темная тема'}
+            className="cursor-pointer rounded-md p-2 text-stone transition-colors hover:bg-cream hover:text-espresso"
+          >
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
         </div>
       </div>
     </header>
@@ -197,7 +270,7 @@ function Dropdown({ trigger, children, width = 'w-64', align = 'left' }) {
       {open && (
         <div
           className={cn(
-            'absolute z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-espresso/10 bg-white py-1.5 shadow-modal animate-fade-in',
+            'absolute z-40 mt-1.5 max-h-[70vh] overflow-y-auto rounded-lg bg-white py-1 shadow-pop animate-fade-up',
             width,
             align === 'right' ? 'right-0' : 'left-0'
           )}
@@ -214,21 +287,36 @@ function RestaurantSelector({ restaurants, value, onChange }) {
   const current = value === 'all' ? null : restaurants.find((r) => String(r.id) === String(value))
   return (
     <Dropdown
+      width="w-72"
+      align="right"
       trigger={(open) => (
-        <button className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-espresso/15 bg-white px-3.5 text-[13.5px] font-medium text-espresso transition-colors hover:border-espresso/30">
-          <Store className="h-4 w-4 text-gold" />
-          <span className="max-w-[160px] truncate">{current ? current.name : 'Все рестораны'}</span>
-          <ChevronDown className={cn('h-3.5 w-3.5 text-stone transition-transform', open && 'rotate-180')} />
+        <button className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-sand bg-white px-2.5 text-[12.5px] font-medium text-espresso transition-colors hover:border-stone/50">
+          {current ? (
+            <img src={current.cover_image} alt="" className="h-4.5 w-4.5 rounded object-cover" />
+          ) : (
+            <Store className="h-3.5 w-3.5 text-gold" />
+          )}
+          <span className="max-w-[130px] truncate">{current ? current.name : 'Все рестораны'}</span>
+          <ChevronDown className={cn('h-3 w-3 text-stone transition-transform', open && 'rotate-180')} />
         </button>
       )}
     >
       <MenuItemBtn active={value === 'all'} onClick={() => onChange('all')}>
-        Все рестораны
+        <span className="flex items-center gap-2.5">
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cream"><Store className="h-3.5 w-3.5 text-gold" /></span>
+          Все рестораны
+        </span>
       </MenuItemBtn>
-      <div className="my-1 border-t border-espresso/8" />
+      <div className="my-1 border-t border-espresso/6" />
       {restaurants.map((r) => (
         <MenuItemBtn key={r.id} active={String(value) === String(r.id)} onClick={() => onChange(String(r.id))}>
-          {r.name}
+          <span className="flex min-w-0 items-center gap-2.5">
+            <img src={r.cover_image} alt="" className="h-6 w-6 shrink-0 rounded-md object-cover" />
+            <span className="min-w-0">
+              <span className="block truncate">{r.name}</span>
+              <span className="block truncate text-[11px] font-normal text-mist">{r.district}</span>
+            </span>
+          </span>
         </MenuItemBtn>
       ))}
     </Dropdown>
@@ -240,38 +328,48 @@ function PeriodSelector({ preset, setPreset, customRange, setCustomRange }) {
   return (
     <Dropdown
       width="w-72"
+      align="right"
       trigger={(open) => (
-        <button className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-espresso/15 bg-white px-3.5 text-[13.5px] font-medium text-espresso transition-colors hover:border-espresso/30">
-          <CalendarRange className="h-4 w-4 text-gold" />
+        <button className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-sand bg-white px-2.5 text-[12.5px] font-medium text-espresso transition-colors hover:border-stone/50">
+          <CalendarDays className="h-3.5 w-3.5 text-gold" />
           {label}
-          <ChevronDown className={cn('h-3.5 w-3.5 text-stone transition-transform', open && 'rotate-180')} />
+          <ChevronDown className={cn('h-3 w-3 text-stone transition-transform', open && 'rotate-180')} />
         </button>
       )}
     >
-      {PRESETS.filter((p) => p.value !== 'custom').map((p) => (
-        <MenuItemBtn key={p.value} active={preset === p.value} onClick={() => setPreset(p.value)}>
-          {p.label}
-        </MenuItemBtn>
-      ))}
-      <div className="my-1 border-t border-espresso/8" />
+      <div className="grid grid-cols-2 gap-0.5 p-1">
+        {PRESETS.filter((p) => p.value !== 'custom').map((p) => (
+          <button
+            key={p.value}
+            onClick={() => setPreset(p.value)}
+            className={cn(
+              'cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[12.5px] transition-colors hover:bg-cream',
+              preset === p.value ? 'bg-champagne font-semibold text-espresso' : 'text-walnut'
+            )}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="my-1 border-t border-espresso/6" />
       <div className="space-y-2 px-3 py-2" onClick={(e) => e.stopPropagation()}>
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-stone">Свой период</p>
-        <div className="flex items-center gap-2">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone">Свой период</p>
+        <div className="flex items-center gap-1.5">
           <Input
             type="date"
-            className="h-8 text-[12.5px]"
+            className="h-8 text-[12px]"
             value={customRange.from}
             onChange={(e) => setCustomRange((r) => ({ ...r, from: e.target.value }))}
           />
           <Input
             type="date"
-            className="h-8 text-[12.5px]"
+            className="h-8 text-[12px]"
             value={customRange.to}
             onChange={(e) => setCustomRange((r) => ({ ...r, to: e.target.value }))}
           />
         </div>
         <button
-          className="w-full cursor-pointer rounded-lg bg-espresso py-1.5 text-[12.5px] font-medium text-ivory hover:bg-charcoal disabled:opacity-50"
+          className="w-full cursor-pointer rounded-md bg-espresso py-1.5 text-[12px] font-medium text-ivory hover:opacity-90 disabled:opacity-50"
           disabled={!customRange.from || !customRange.to}
           onClick={() => setPreset('custom')}
         >
@@ -287,13 +385,52 @@ function MenuItemBtn({ active, onClick, children }) {
     <button
       onClick={onClick}
       className={cn(
-        'flex w-full cursor-pointer items-center justify-between px-3.5 py-2 text-left text-[13.5px] transition-colors hover:bg-cream',
-        active ? 'font-semibold text-gold-dark' : 'text-espresso'
+        'flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] transition-colors hover:bg-cream',
+        active ? 'font-semibold text-espresso' : 'text-walnut'
       )}
     >
       {children}
-      {active && <Check className="h-3.5 w-3.5" />}
+      {active && <Check className="h-3.5 w-3.5 shrink-0 text-gold" />}
     </button>
+  )
+}
+
+/* ---------------------------------------------------------- Quick create --- */
+function QuickCreate({ can }) {
+  const navigate = useNavigate()
+  const items = [
+    ['Расход', '/dashboard/expenses', ArrowUpFromLine, 'view_finance'],
+    ['Закупка', '/dashboard/purchases', ShoppingCart, 'manage_inventory'],
+    ['Списание', '/dashboard/write-offs', Trash2, 'manage_inventory'],
+    ['Мероприятие', '/dashboard/events', CalendarRange, 'manage_events'],
+    ['Платеж по долгу', '/dashboard/debts', HandCoins, 'manage_finance'],
+    ['Инвентаризация', '/dashboard/inventory', ClipboardList, 'manage_inventory'],
+  ].filter(([, , , perm]) => !perm || can(perm))
+
+  if (!items.length) return null
+
+  return (
+    <Dropdown
+      width="w-56"
+      align="right"
+      trigger={() => (
+        <button className="flex h-8 cursor-pointer items-center gap-1 rounded-md bg-espresso px-2.5 text-[12.5px] font-medium text-ivory transition-opacity hover:opacity-90">
+          <Plus className="h-3.5 w-3.5" />
+          <span className="hidden xl:inline">Создать</span>
+        </button>
+      )}
+    >
+      {items.map(([label, href, Icon]) => (
+        <button
+          key={label}
+          onClick={() => navigate(href)}
+          className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-walnut transition-colors hover:bg-cream hover:text-espresso"
+        >
+          <Icon className="h-4 w-4 text-stone" />
+          {label}
+        </button>
+      ))}
+    </Dropdown>
   )
 }
 
@@ -302,6 +439,29 @@ function GlobalSearch() {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setOpen((o) => !o)
+      }
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  const ACTIONS = [
+    ['Создать расход', '/dashboard/expenses'],
+    ['Создать закупку', '/dashboard/purchases'],
+    ['Новое списание', '/dashboard/write-offs'],
+    ['Открыть P&L', '/dashboard/pnl'],
+    ['Прогноз денег', '/dashboard/cash-flow'],
+    ['Кассовые смены', '/dashboard/shifts'],
+    ['Инвентаризация', '/dashboard/inventory'],
+    ['Мероприятия', '/dashboard/events'],
+  ]
 
   const { data, isFetching } = useQuery({
     queryKey: ['search', q],
@@ -324,35 +484,51 @@ function GlobalSearch() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-espresso/15 bg-white px-3 text-[13px] text-stone transition-colors hover:border-espresso/30"
+        title="Поиск (Ctrl+K)"
+        className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md p-2 text-stone transition-colors hover:bg-cream hover:text-espresso"
       >
         <Search className="h-4 w-4" />
-        <span className="hidden md:inline">Поиск...</span>
+        <kbd className="hidden rounded border border-sand bg-white px-1 py-px text-[10px] font-semibold text-mist xl:inline">⌘K</kbd>
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/50 p-4 pt-[12vh]" onClick={() => setOpen(false)}>
-          <div className="w-full max-w-xl rounded-2xl bg-white shadow-modal animate-fade-up" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-3 border-b border-espresso/10 px-5 py-3.5">
-              <Search className="h-4.5 w-4.5 text-stone" />
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[14vh] backdrop-blur-[1px]" onClick={() => setOpen(false)}>
+          <div className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-modal animate-fade-up" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3 border-b border-espresso/8 px-4 py-3">
+              <Search className="h-4 w-4 text-stone" />
               <input
                 autoFocus
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Ресторан, сотрудник, поставщик, продукт, заявка..."
-                className="flex-1 bg-transparent text-[15px] text-espresso outline-none placeholder:text-mist"
+                placeholder="Найти или перейти..."
+                className="flex-1 bg-transparent text-[14px] text-espresso outline-none placeholder:text-mist"
               />
-              {isFetching && <span className="text-[12px] text-mist">поиск…</span>}
+              {isFetching ? (
+                <span className="text-[11px] text-mist">поиск…</span>
+              ) : (
+                <kbd className="rounded border border-sand px-1.5 py-0.5 text-[10px] text-mist">esc</kbd>
+              )}
             </div>
-            <div className="max-h-[50vh] overflow-y-auto p-2">
+            <div className="max-h-[46vh] overflow-y-auto p-1.5">
               {q.length < 2 ? (
-                <p className="px-4 py-8 text-center text-[13.5px] text-stone">Введите минимум 2 символа</p>
+                <div>
+                  <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-mist">Быстрые действия</p>
+                  {ACTIONS.filter(([label]) => !q || label.toLowerCase().includes(q.toLowerCase())).map(([label, href]) => (
+                    <button
+                      key={href + label}
+                      onClick={() => { setOpen(false); navigate(href) }}
+                      className="w-full cursor-pointer rounded-md px-3 py-1.5 text-left text-[13px] text-walnut hover:bg-cream hover:text-espresso"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               ) : (
                 sections.map(([key, title, render, href]) => {
                   const items = data?.[key] || []
                   if (!items.length) return null
                   return (
                     <div key={key} className="mb-1">
-                      <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-mist">{title}</p>
+                      <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-mist">{title}</p>
                       {items.map((item) => (
                         <button
                           key={item.id}
@@ -360,7 +536,7 @@ function GlobalSearch() {
                             setOpen(false)
                             navigate(href(item))
                           }}
-                          className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13.5px] text-espresso hover:bg-cream"
+                          className="w-full cursor-pointer rounded-md px-3 py-1.5 text-left text-[13px] text-walnut hover:bg-cream hover:text-espresso"
                         >
                           {render(item)}
                         </button>
@@ -370,7 +546,7 @@ function GlobalSearch() {
                 })
               )}
               {q.length >= 2 && data && !sections.some(([key]) => data[key]?.length) && (
-                <p className="px-4 py-8 text-center text-[13.5px] text-stone">Ничего не найдено</p>
+                <p className="px-4 py-8 text-center text-[13px] text-stone">Ничего не найдено</p>
               )}
             </div>
           </div>
@@ -396,10 +572,10 @@ function NotificationBell() {
       align="right"
       width="w-96"
       trigger={() => (
-        <button className="relative cursor-pointer rounded-lg border border-espresso/15 bg-white p-2 text-espresso transition-colors hover:border-espresso/30">
-          <Bell className="h-4.5 w-4.5" />
+        <button className="relative cursor-pointer rounded-md p-2 text-stone transition-colors hover:bg-cream hover:text-espresso">
+          <Bell className="h-4 w-4" />
           {unread > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-loss px-1 text-[10px] font-bold text-white">
+            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-loss px-1 text-[9.5px] font-bold text-white">
               {unread}
             </span>
           )}
@@ -407,10 +583,10 @@ function NotificationBell() {
       )}
     >
       <div className="flex items-center justify-between px-4 py-2">
-        <p className="text-[13.5px] font-semibold text-espresso">Уведомления</p>
+        <p className="text-[13px] font-semibold text-espresso">Уведомления</p>
         {unread > 0 && (
           <button
-            className="cursor-pointer text-[12.5px] font-medium text-gold-dark hover:underline"
+            className="cursor-pointer text-[12px] font-medium text-gold-dark hover:underline"
             onClick={async (e) => {
               e.stopPropagation()
               await api.post('/notifications/read-all')
@@ -421,17 +597,17 @@ function NotificationBell() {
           </button>
         )}
       </div>
-      <div className="border-t border-espresso/8">
+      <div className="border-t border-espresso/6">
         {(data?.data || []).slice(0, 8).map((n) => (
-          <div key={n.id} className={cn('border-b border-espresso/5 px-4 py-3', !n.read_at && 'bg-warn-soft/40')}>
-            <p className="text-[13px] font-semibold text-espresso">{n.title}</p>
-            {n.message && <p className="mt-0.5 text-[12.5px] leading-relaxed text-stone">{n.message}</p>}
-            <p className="mt-1 text-[11px] text-mist">
+          <div key={n.id} className={cn('border-b border-espresso/5 px-4 py-2.5', !n.read_at && 'bg-warn-soft/40')}>
+            <p className="text-[12.5px] font-semibold text-espresso">{n.title}</p>
+            {n.message && <p className="mt-0.5 text-[12px] leading-relaxed text-stone">{n.message}</p>}
+            <p className="mt-1 text-[10.5px] text-mist">
               {formatDateShort(n.created_at)} · {formatTime(n.created_at?.slice(11))}
             </p>
           </div>
         ))}
-        {!data?.data?.length && <p className="px-4 py-8 text-center text-[13px] text-stone">Уведомлений нет</p>}
+        {!data?.data?.length && <p className="px-4 py-8 text-center text-[12.5px] text-stone">Уведомлений нет</p>}
       </div>
     </Dropdown>
   )

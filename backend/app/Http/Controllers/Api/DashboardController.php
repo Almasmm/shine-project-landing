@@ -61,6 +61,16 @@ class DashboardController extends Controller
         ]);
     }
 
+    /** Live "needs attention" feed for the owner dashboard. */
+    public function attention(Request $request, \App\Services\AlertsService $alerts): JsonResponse
+    {
+        $ids = $this->restaurantScope($request);
+
+        return response()->json([
+            'data' => $alerts->attention($request->user()->company_id, $ids, $this->reports),
+        ]);
+    }
+
     public function sales(Request $request): JsonResponse
     {
         $user = $request->user();

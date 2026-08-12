@@ -20,7 +20,7 @@ const TYPE_ICONS = {
 
 const DURATIONS = [2, 3, 4, 5, 6]
 
-export default function EventBookingPage() {
+export default function EventBookingPage({ embedded = false }) {
   useEffect(() => {
     document.title = 'Организовать мероприятие — Maison Group'
   }, [])
@@ -112,7 +112,7 @@ export default function EventBookingPage() {
 
   if (done) {
     return (
-      <div className="mx-auto flex min-h-[80vh] max-w-2xl flex-col items-center justify-center px-5 pt-24 text-center">
+      <div className={cn('mx-auto flex max-w-2xl flex-col items-center justify-center px-5 text-center', embedded ? 'py-16' : 'min-h-[80vh] pt-24')}>
         <div className="flex h-20 w-20 animate-fade-up items-center justify-center rounded-full bg-profit-soft">
           <Check className="h-9 w-9 text-profit" />
         </div>
@@ -123,22 +123,24 @@ export default function EventBookingPage() {
           {done.message} Номер вашей заявки — <span className="font-semibold text-espresso">{done.data?.public_id}</span>.
         </p>
         <div className="mt-10 flex animate-fade-up gap-4" style={{ animationDelay: '300ms' }}>
-          <Link to="/"><Button variant="outline">На главную</Button></Link>
-          <Link to="/restaurants"><Button variant="gold">Посмотреть рестораны</Button></Link>
+          <Link to="/#restaurants"><Button variant="outline">К ресторанам</Button></Link>
+          <Link to="/"><Button variant="gold">На главную</Button></Link>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-5 pb-24 pt-32 lg:px-8">
-      <div className="mb-10 text-center">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.3em] text-gold-dark">Maison Group Events</p>
-        <h1 className="mt-3 font-serif text-4xl font-semibold text-espresso lg:text-5xl">Организуйте мероприятие</h1>
-        <p className="mx-auto mt-4 max-w-xl text-[15px] text-walnut/80">
-          Шесть шагов — и наш менеджер займется вашим событием.
-        </p>
-      </div>
+    <div className={cn('mx-auto max-w-5xl px-5 lg:px-8', embedded ? 'pb-4 pt-8' : 'pb-24 pt-32')}>
+      {!embedded && (
+        <div className="mb-10 text-center">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.3em] text-gold-dark">Maison Group Events</p>
+          <h1 className="mt-3 font-serif text-4xl font-semibold text-espresso lg:text-5xl">Организуйте мероприятие</h1>
+          <p className="mx-auto mt-4 max-w-xl text-[15px] text-walnut/80">
+            Шесть шагов — и наш менеджер займется вашим событием.
+          </p>
+        </div>
+      )}
 
       {/* Stepper */}
       <ol className="mb-10 flex items-center justify-center gap-1 sm:gap-2">
@@ -161,7 +163,8 @@ export default function EventBookingPage() {
         ))}
       </ol>
 
-      <div className="rounded-3xl border border-espresso/8 bg-white p-6 shadow-card sm:p-10">
+      <div className="grid items-start gap-8 lg:grid-cols-[1fr_320px]">
+      <div className="rounded-2xl bg-white p-6 shadow-card sm:p-9">
         {/* ------------------------------------------------ Step 1: restaurant */}
         {step === 0 && (
           <div>
@@ -501,6 +504,43 @@ export default function EventBookingPage() {
             </Button>
           )}
         </div>
+      </div>
+
+      {/* Sticky live summary (desktop) */}
+      <aside className="sticky top-24 hidden overflow-hidden rounded-2xl bg-white shadow-card lg:block">
+        {restaurant ? (
+          <img src={restaurant.cover_image} alt={restaurant.name} className="aspect-[16/9] w-full object-cover" />
+        ) : (
+          <div className="flex aspect-[16/9] items-center justify-center bg-cream text-[12.5px] text-stone">
+            Выберите ресторан
+          </div>
+        )}
+        <div className="p-5">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gold-dark">Ваша заявка</p>
+          <p className="mt-1 font-serif text-xl font-semibold text-espresso">
+            {restaurant?.name || 'Ресторан не выбран'}
+          </p>
+          <dl className="mt-4 space-y-2 border-t border-espresso/8 pt-4">
+            {[
+              ['Дата', form.date ? new Date(form.date + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '—'],
+              ['Начало', form.start_time || '—'],
+              ['Длительность', form.duration === 6 ? '6+ часов' : `${form.duration} часа`],
+              ['Гостей', form.guests],
+              ['Формат', EVENT_TYPES[form.event_type] || '—'],
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between text-[13px]">
+                <dt className="text-stone">{label}</dt>
+                <dd className="font-medium text-espresso">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {restaurant && (
+            <p className="mt-4 rounded-lg bg-cream px-3 py-2.5 text-[12px] leading-relaxed text-walnut/80">
+              Ориентировочный бюджет от {money(form.guests * Number(restaurant.average_check || 0), { compact: true })} — уточним при подтверждении.
+            </p>
+          )}
+        </div>
+      </aside>
       </div>
     </div>
   )

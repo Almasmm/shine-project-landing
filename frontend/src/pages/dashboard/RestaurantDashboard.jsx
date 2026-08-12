@@ -44,7 +44,7 @@ export default function RestaurantDashboard() {
           <div className="flex items-center gap-4">
             <img src={info.cover_image} alt="" className="h-14 w-14 rounded-xl object-cover" />
             <div>
-              <h1 className="font-serif text-3xl font-semibold text-espresso">{info.name}</h1>
+              <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">{info.name}</h1>
               <p className="text-[13.5px] text-stone">{info.concept} · {info.district}</p>
             </div>
           </div>

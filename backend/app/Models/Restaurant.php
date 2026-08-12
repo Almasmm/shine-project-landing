@@ -16,12 +16,13 @@ class Restaurant extends Model
     protected $fillable = [
         'company_id', 'name', 'slug', 'concept', 'cuisine', 'short_description', 'description',
         'address', 'district', 'phone', 'email', 'capacity', 'average_check', 'opening_hours',
-        'event_options', 'cover_image', 'gallery', 'chef_name', 'chef_story', 'is_active', 'sort_order',
+        'event_options', 'targets', 'cover_image', 'gallery', 'chef_name', 'chef_story', 'is_active', 'sort_order',
     ];
 
     protected $casts = [
         'opening_hours' => 'array',
         'event_options' => 'array',
+        'targets' => 'array',
         'gallery' => 'array',
         'is_active' => 'boolean',
         'average_check' => 'decimal:2',

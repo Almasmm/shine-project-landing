@@ -39,12 +39,14 @@ class ReportService
 
         $expenses = (float) Transaction::where('company_id', $companyId)
             ->where('type', 'expense')
+            ->whereIn('status', ['APPROVED', 'PAID'])
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->sum('amount');
 
         $cogs = (float) Transaction::where('company_id', $companyId)
             ->where('type', 'expense')
+            ->whereIn('status', ['APPROVED', 'PAID'])
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->whereHas('category', fn ($q) => $q->where('slug', 'products'))
@@ -52,6 +54,7 @@ class ReportService
 
         $inflow = (float) Transaction::where('company_id', $companyId)
             ->where('type', 'income')
+            ->where('status', 'PAID')
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->sum('amount');
@@ -95,6 +98,7 @@ class ReportService
 
         $expenses = Transaction::where('company_id', $companyId)
             ->where('type', 'expense')
+            ->whereIn('status', ['APPROVED', 'PAID'])
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->selectRaw("$expr as bucket, COALESCE(SUM(amount),0) as value")
@@ -195,13 +199,21 @@ class ReportService
     public function profitAndLoss(int $companyId, array $restaurantIds, Period $period): array
     {
         $build = function (Period $p) use ($companyId, $restaurantIds) {
-            $revenue = (float) Order::where('company_id', $companyId)
+            $orderAgg = Order::where('company_id', $companyId)
                 ->whereIn('restaurant_id', $restaurantIds)
                 ->whereBetween('date', [$p->fromDate(), $p->toDate()])
-                ->sum('total');
+                ->whereNotIn('status', ['CANCELLED'])
+                ->selectRaw('COALESCE(SUM(total),0) as total, COALESCE(SUM(discount),0) as discounts, COALESCE(SUM(refund),0) as refunds')
+                ->first();
+
+            $grossRevenue = (float) $orderAgg->total + (float) $orderAgg->discounts + (float) $orderAgg->refunds;
+            $discounts = (float) $orderAgg->discounts;
+            $refunds = (float) $orderAgg->refunds;
+            $revenue = (float) $orderAgg->total; // net revenue after discounts/refunds
 
             $byCategory = Transaction::where('transactions.company_id', $companyId)
                 ->where('transactions.type', 'expense')
+                ->whereIn('transactions.status', ['APPROVED', 'PAID'])
                 ->where(fn ($q) => $q->whereIn('transactions.restaurant_id', $restaurantIds)->orWhereNull('transactions.restaurant_id'))
                 ->whereBetween('transactions.date', [$p->fromDate(), $p->toDate()])
                 ->join('transaction_categories', 'transaction_categories.id', '=', 'transactions.category_id')
@@ -209,6 +221,10 @@ class ReportService
                 ->groupBy('transaction_categories.slug')
                 ->pluck('total', 'slug')
                 ->map(fn ($v) => (float) $v);
+
+            // Refunds already netted in revenue via orders; the ledger 'refunds'
+            // category must not be double-counted as an operating expense.
+            unset($byCategory['refunds']);
 
             $cogs = $byCategory['products'] ?? 0;
             $payroll = $byCategory['payroll'] ?? 0;
@@ -224,6 +240,9 @@ class ReportService
             $netProfit = $ebitda - $taxes;
 
             return [
+                'gross_revenue' => round($grossRevenue, 2),
+                'discounts' => round($discounts, 2),
+                'refunds' => round($refunds, 2),
                 'revenue' => round($revenue, 2),
                 'cogs' => round($cogs, 2),
                 'gross_profit' => round($grossProfit, 2),
@@ -251,12 +270,16 @@ class ReportService
     public function cashFlow(int $companyId, array $restaurantIds, Period $period): array
     {
         $scoped = fn ($q) => $q->where('transactions.company_id', $companyId)
+            ->where('transactions.status', 'PAID')
             ->where(fn ($qq) => $qq->whereIn('transactions.restaurant_id', $restaurantIds)->orWhereNull('transactions.restaurant_id'));
 
+        // Cash flow follows actual money movement: paid_date (fallback to date).
+        $cashDate = 'COALESCE(transactions.paid_date, transactions.date)';
+
         $openingIncome = (float) Transaction::where('type', 'income')->tap($scoped)
-            ->where('date', '<', $period->fromDate())->sum('amount');
+            ->whereRaw("$cashDate < ?", [$period->fromDate()])->sum('amount');
         $openingExpense = (float) Transaction::where('type', 'expense')->tap($scoped)
-            ->where('date', '<', $period->fromDate())->sum('amount');
+            ->whereRaw("$cashDate < ?", [$period->fromDate()])->sum('amount');
 
         $openingAccounts = (float) \App\Models\Account::where('company_id', $companyId)
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
@@ -270,14 +293,14 @@ class ReportService
 
         foreach (['operating', 'investing', 'financing'] as $section) {
             $in = (float) Transaction::where('type', 'income')->tap($scoped)
-                ->whereBetween('date', [$period->fromDate(), $period->toDate()])
+                ->whereRaw("$cashDate BETWEEN ? AND ?", [$period->fromDate(), $period->toDate()])
                 ->where(fn ($q) => $q
                     ->whereHas('category', fn ($c) => $c->where('cash_flow_section', $section))
                     ->orWhere(fn ($qq) => $qq->whereNull('category_id')->whereRaw('? = ?', [$section, 'operating'])))
                 ->sum('amount');
 
             $out = (float) Transaction::where('type', 'expense')->tap($scoped)
-                ->whereBetween('date', [$period->fromDate(), $period->toDate()])
+                ->whereRaw("$cashDate BETWEEN ? AND ?", [$period->fromDate(), $period->toDate()])
                 ->where(fn ($q) => $q
                     ->whereHas('category', fn ($c) => $c->where('cash_flow_section', $section))
                     ->orWhere(fn ($qq) => $qq->whereNull('category_id')->whereRaw('? = ?', [$section, 'operating'])))

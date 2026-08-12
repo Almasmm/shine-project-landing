@@ -12,10 +12,21 @@ class PublicRestaurantController extends Controller
 {
     public function index(): JsonResponse
     {
-        $restaurants = Restaurant::where('is_active', true)
+        $restaurants = Restaurant::with(['eventSpaces' => fn ($q) => $q->where('is_active', true)])
+            ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(fn (Restaurant $r) => $this->cardPayload($r));
+            ->map(fn (Restaurant $r) => [
+                ...$this->cardPayload($r),
+                'event_spaces' => $r->eventSpaces->map(fn ($s) => [
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'description' => $s->description,
+                    'capacity' => $s->capacity,
+                    'minimum_guests' => $s->minimum_guests,
+                    'image' => $s->image,
+                ]),
+            ]);
 
         return response()->json(['data' => $restaurants]);
     }
@@ -42,6 +53,23 @@ class PublicRestaurantController extends Controller
                 'minimum_guests' => $s->minimum_guests,
                 'image' => $s->image,
             ]),
+            'menu' => \App\Models\MenuItem::with('category:id,name,sort_order')
+                ->where('restaurant_id', $restaurant->id)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->groupBy(fn ($i) => $i->category?->name ?? 'Блюда')
+                ->map(fn ($items, $category) => [
+                    'category' => $category,
+                    'sort' => $items->first()->category?->sort_order ?? 99,
+                    'items' => $items->map(fn ($i) => [
+                        'id' => $i->id,
+                        'name' => $i->name,
+                        'description' => $i->description,
+                        'price' => (float) $i->price,
+                        'image' => $i->image,
+                    ])->values(),
+                ])->sortBy('sort')->values(),
         ]]);
     }
 

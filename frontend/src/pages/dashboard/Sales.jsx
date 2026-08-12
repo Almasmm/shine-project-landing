@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -8,17 +9,29 @@ import { useFilters } from '@/context/FiltersContext'
 import { KpiCard, ChartCard, ChartTooltip, Money } from '@/components/dashboard'
 import { Card, CardHeader, Table, Th, Td, ErrorState, EmptyState } from '@/components/ui'
 import { money, formatDateShort, number } from '@/lib/format'
-import { SERIES, CHART_COLORS } from '@/lib/utils'
+import { SERIES, CHART_COLORS, cn } from '@/lib/utils'
+import OrdersTab from './OrdersTab'
 
 const PAYMENT_LABELS = { cash: 'Наличные', card: 'Карта', online: 'Онлайн' }
 
 export default function Sales() {
   const { params } = useFilters()
+  const [tab, setTab] = useState('analytics')
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['sales', params],
     queryFn: () => api.get('/dashboard/sales', { params }).then((r) => r.data.data),
+    enabled: tab === 'analytics',
   })
+
+  if (tab === 'orders') {
+    return (
+      <div className="space-y-6">
+        <SalesHeader tab={tab} setTab={setTab} />
+        <OrdersTab />
+      </div>
+    )
+  }
 
   if (isError) return <ErrorState onRetry={refetch} />
 
@@ -28,10 +41,7 @@ export default function Sales() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-3xl font-semibold text-espresso">Продажи</h1>
-        <p className="mt-1 text-[13.5px] text-stone">Выручка, заказы и структура продаж</p>
-      </div>
+      <SalesHeader tab={tab} setTab={setTab} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
         <KpiCard label="Выручка" value={cur?.revenue} previous={prev?.revenue} loading={isLoading} />
@@ -165,6 +175,34 @@ export default function Sales() {
             <EmptyState title="Нет данных по категориям" />
           )}
         </Card>
+      </div>
+    </div>
+  )
+}
+
+function SalesHeader({ tab, setTab }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Продажи</h1>
+        <p className="mt-1 text-[13.5px] text-stone">Выручка, аналитика и работа с чеками</p>
+      </div>
+      <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
+        {[
+          ['analytics', 'Аналитика'],
+          ['orders', 'Чеки'],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            onClick={() => setTab(value)}
+            className={cn(
+              'cursor-pointer rounded-md px-4 py-2 text-[13px] font-medium transition-colors',
+              tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   )

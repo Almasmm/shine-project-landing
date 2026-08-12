@@ -1,51 +1,67 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600;700&display=swap');
 @import 'tailwindcss';
 
+/*
+ * Design tokens — Restaurant Operating System.
+ * Light, precise, typography-led. Bronze accent used sparingly.
+ * Token NAMES are kept from v1 (ivory/cream/espresso/gold/...) so the whole
+ * app re-skins through remapped VALUES; semantics: ivory=bg, cream=subtle,
+ * espresso=primary text, gold=accent, stone/mist=secondary text.
+ */
 @theme {
-  /* Palette — luxury hospitality */
-  --color-ivory: #faf7f2;
-  --color-cream: #f3eee5;
-  --color-champagne: #e8ddc8;
-  --color-sand: #d9cdb4;
-  --color-gold: #b08d4f;
-  --color-gold-light: #cbae7a;
-  --color-gold-dark: #8f6f38;
-  --color-espresso: #2b211a;
-  --color-walnut: #4a3a2d;
-  --color-charcoal: #1c1a17;
-  --color-ink: #121110;
-  --color-graphite: #26231f;
-  --color-stone: #8a8377;
-  --color-mist: #b5aea2;
-  --color-linen: #efe9dd;
+  /* `white` is themed: surfaces written as bg-white follow dark mode. */
+  --color-white: #ffffff;
 
-  /* Financial semantics */
-  --color-profit: #3d7a55;
-  --color-profit-soft: #e8f1ea;
-  --color-loss: #a34d44;
-  --color-loss-soft: #f5e9e7;
-  --color-warn: #a3803c;
-  --color-warn-soft: #f4edde;
+  /* Neutral scale */
+  --color-ivory: #f7f7f5;      /* app background — warm off-white */
+  --color-cream: #f1f0ed;      /* subtle fill: hover, wells, skeletons */
+  --color-linen: #ececea;      /* deeper fill */
+  --color-champagne: #e7e2d6;  /* accent-tinted fill (selected) */
+  --color-sand: #d8d6d0;       /* strong border */
+  --color-espresso: #1c1b19;   /* primary text / primary button */
+  --color-walnut: #45433e;     /* body text */
+  --color-charcoal: #201f1d;   /* sidebar surface */
+  --color-ink: #141311;        /* deepest */
+  --color-graphite: #2a2926;   /* sidebar hover */
+  --color-stone: #6f6d66;      /* secondary text */
+  --color-mist: #a3a19a;       /* tertiary text */
 
-  /* Fonts */
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
-  --font-sans: 'Manrope', 'Inter', system-ui, sans-serif;
+  /* Accent — muted bronze. Active states, selection, brand mark. */
+  --color-gold: #a07c4a;
+  --color-gold-light: #c2a478;
+  --color-gold-dark: #86653a;
+
+  /* Semantic */
+  --color-profit: #1f7a4d;
+  --color-profit-soft: #e8f2ec;
+  --color-loss: #b3382e;
+  --color-loss-soft: #f8ebe9;
+  --color-warn: #996a1f;
+  --color-warn-soft: #f7efdd;
+  --color-info: #3d5e8c;
+  --color-info-soft: #e9eef5;
+
+  /* Fonts: one UI sans everywhere in the app; serif only for the landing. */
+  --font-sans: 'Inter', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
 
-  --shadow-card: 0 1px 2px rgb(28 26 23 / 0.04), 0 4px 16px rgb(28 26 23 / 0.05);
-  --shadow-card-hover: 0 2px 4px rgb(28 26 23 / 0.06), 0 12px 32px rgb(28 26 23 / 0.10);
-  --shadow-modal: 0 8px 40px rgb(18 17 16 / 0.22);
+  /* Elevation: borders separate surfaces; shadows only for floating layers. */
+  --shadow-card: 0 0 0 1px rgb(28 27 25 / 0.055);
+  --shadow-card-hover: 0 0 0 1px rgb(28 27 25 / 0.09), 0 2px 8px rgb(28 27 25 / 0.05);
+  --shadow-modal: 0 0 0 1px rgb(28 27 25 / 0.06), 0 16px 48px rgb(20 19 17 / 0.16);
+  --shadow-pop: 0 0 0 1px rgb(28 27 25 / 0.06), 0 8px 24px rgb(20 19 17 / 0.10);
 
-  --animate-fade-in: fade-in 0.4s ease both;
-  --animate-fade-up: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.16s ease both;
+  --animate-fade-up: fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 
   @keyframes fade-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(14px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translateY(6px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
 }
 
@@ -59,6 +75,7 @@ body {
   color: var(--color-espresso);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv11';
 }
 
 ::selection {
@@ -66,17 +83,63 @@ body {
   color: var(--color-espresso);
 }
 
-/* Thin elegant scrollbar */
-::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgb(138 131 119 / 0.35); border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: rgb(138 131 119 / 0.55); }
+::-webkit-scrollbar-thumb { background: rgb(111 109 102 / 0.28); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(111 109 102 / 0.5); }
 
-/* Number readability in finance tables */
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* Focus ring */
 :focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
+}
+
+/*
+ * Dark mode — graphite, not pure black. Toggled by adding `.dark` on <html>.
+ * Tailwind v4 utilities reference the CSS variables, so remapping them here
+ * re-skins the whole app. Light stays the primary mode.
+ */
+.dark {
+  --color-white: #201f1d;
+  --color-ivory: #191917;
+  --color-cream: #22221f;
+  --color-linen: #292926;
+  --color-champagne: #353026;
+  --color-sand: #3d3c38;
+  --color-espresso: #ececea;
+  --color-walnut: #c9c7c1;
+  --color-charcoal: #141412;
+  --color-ink: #0e0e0d;
+  --color-graphite: #232320;
+  --color-stone: #98968f;
+  --color-mist: #6b6963;
+
+  --color-gold: #b9975f;
+  --color-gold-light: #96794a;
+  --color-gold-dark: #cfb283;
+
+  --color-profit: #4caf7d;
+  --color-profit-soft: #1d2b23;
+  --color-loss: #d9695f;
+  --color-loss-soft: #33211f;
+  --color-warn: #c99a4b;
+  --color-warn-soft: #2e2717;
+  --color-info: #7d9cc4;
+  --color-info-soft: #1f2733;
+
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.07);
+  --shadow-card-hover: 0 0 0 1px rgb(255 255 255 / 0.11), 0 2px 8px rgb(0 0 0 / 0.3);
+  --shadow-modal: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 24px rgb(0 0 0 / 0.4);
+
+  color-scheme: dark;
+}
+
+/* Surfaces that were plain white in components follow the theme. */
+.surface {
+  background-color: #ffffff;
+}
+.dark .surface {
+  background-color: #201f1d;
 }

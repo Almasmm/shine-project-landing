@@ -25,7 +25,8 @@ class AccountController extends Controller
             ->get();
 
         $flows = Transaction::whereIn('account_id', $accounts->pluck('id'))
-            ->selectRaw("account_id, SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income, SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expense")
+            ->where('status', 'PAID')
+            ->selectRaw("account_id, SUM(CASE WHEN type IN ('income', 'transfer_in') THEN amount ELSE 0 END) as income, SUM(CASE WHEN type IN ('expense', 'transfer_out') THEN amount ELSE 0 END) as expense")
             ->groupBy('account_id')->get()->keyBy('account_id');
 
         return response()->json(['data' => $accounts->map(fn ($a) => [
@@ -60,6 +61,63 @@ class AccountController extends Controller
         $account->update($this->validatePayload($request));
 
         return response()->json(['data' => $account]);
+    }
+
+    /**
+     * Money transfer between own accounts: paired ledger entries, no P&L impact.
+     */
+    public function transfer(Request $request): JsonResponse
+    {
+        Gate::authorize('manage-finance');
+
+        $data = $request->validate([
+            'from_account_id' => ['required', 'integer', 'exists:accounts,id', 'different:to_account_id'],
+            'to_account_id' => ['required', 'integer', 'exists:accounts,id'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'date' => ['required', 'date'],
+            'description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $companyId = $request->user()->company_id;
+        $from = Account::where('company_id', $companyId)->findOrFail($data['from_account_id']);
+        $to = Account::where('company_id', $companyId)->findOrFail($data['to_account_id']);
+
+        $pair = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $data, $from, $to, $companyId) {
+            $out = Transaction::create([
+                'company_id' => $companyId,
+                'account_id' => $from->id,
+                'type' => 'transfer_out',
+                'status' => 'PAID',
+                'amount' => $data['amount'],
+                'date' => $data['date'],
+                'paid_date' => $data['date'],
+                'description' => $data['description'] ?? "Перевод: {$from->name} → {$to->name}",
+                'created_by' => $request->user()->id,
+            ]);
+
+            $in = Transaction::create([
+                'company_id' => $companyId,
+                'account_id' => $to->id,
+                'type' => 'transfer_in',
+                'status' => 'PAID',
+                'amount' => $data['amount'],
+                'date' => $data['date'],
+                'paid_date' => $data['date'],
+                'description' => $data['description'] ?? "Перевод: {$from->name} → {$to->name}",
+                'reference_type' => Transaction::class,
+                'reference_id' => $out->id,
+                'created_by' => $request->user()->id,
+            ]);
+            $out->update(['reference_type' => Transaction::class, 'reference_id' => $in->id]);
+
+            return [$out, $in];
+        });
+
+        \App\Models\AuditLog::write('transfer', Account::class, $from->id, null, [
+            'to' => $to->name, 'amount' => $data['amount'],
+        ]);
+
+        return response()->json(['data' => ['out' => $pair[0], 'in' => $pair[1]]], 201);
     }
 
     private function validatePayload(Request $request): array

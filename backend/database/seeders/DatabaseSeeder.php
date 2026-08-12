@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             SupplySeeder::class,
             PeopleSeeder::class,
             HistorySeeder::class,
+            ErpUpgradeSeeder::class,
         ]);
     }
 }

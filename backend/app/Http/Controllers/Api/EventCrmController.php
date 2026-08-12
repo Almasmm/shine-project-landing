@@ -82,6 +82,7 @@ class EventCrmController extends Controller
             'duration_hours' => ['sometimes', 'integer', 'min:1', 'max:12'],
             'guests' => ['sometimes', 'integer', 'min:1', 'max:2000'],
             'estimated_budget' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'agreed_amount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'deposit' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'final_amount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'manager_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],

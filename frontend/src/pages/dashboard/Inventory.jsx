@@ -11,6 +11,7 @@ import {
 } from '@/components/ui'
 import { cn, UNITS } from '@/lib/utils'
 import { formatDate, formatTime, number } from '@/lib/format'
+import { CountsTab, ProductionTab } from './InventoryExtra'
 
 const STOCK_META = {
   IN_STOCK: { label: 'В наличии', tone: 'green' },
@@ -44,7 +45,7 @@ export default function Inventory() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-espresso">Склад</h1>
+          <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Склад</h1>
           <p className="mt-1 text-[13.5px] text-stone">Остатки, продукты и история движений</p>
         </div>
         <div className="flex gap-3">
@@ -66,6 +67,8 @@ export default function Inventory() {
           {[
             ['products', 'Продукты и остатки'],
             ['movements', 'Движения'],
+            ['counts', 'Инвентаризации'],
+            ['production', 'Производство'],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -85,11 +88,12 @@ export default function Inventory() {
         </Select>
       </div>
 
-      {tab === 'products' ? (
+      {tab === 'products' && (
         <ProductsTab warehouseId={warehouseId} onEdit={(p) => setModal({ mode: 'edit', product: p })} canManage={can('manage_inventory')} />
-      ) : (
-        <MovementsTab warehouseId={warehouseId} />
       )}
+      {tab === 'movements' && <MovementsTab warehouseId={warehouseId} />}
+      {tab === 'counts' && <CountsTab warehouses={warehouses || []} />}
+      {tab === 'production' && <ProductionTab warehouses={warehouses || []} />}
 
       {modal && <ProductModal modal={modal} onClose={() => setModal(null)} />}
       {adjustModal && <AdjustModal warehouses={warehouses || []} onClose={() => setAdjustModal(false)} />}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Plus, Pencil, Trash2 } from 'lucide-react'
+import { Plus, Pencil, Trash2, CheckCircle2, HandCoins, XCircle } from 'lucide-react'
 import { api, apiError } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { useAuth } from '@/context/AuthContext'
@@ -13,6 +13,14 @@ import {
 import { formatDate } from '@/lib/format'
 
 const PAYMENT_METHODS = { cash: 'Наличные', card: 'Карта', bank_transfer: 'Банковский перевод', online: 'Онлайн' }
+
+const TX_STATUS = {
+  DRAFT: { label: 'Черновик', tone: 'neutral' },
+  SUBMITTED: { label: 'Ждет одобрения', tone: 'gold' },
+  APPROVED: { label: 'Одобрен, не оплачен', tone: 'blue' },
+  PAID: { label: 'Оплачен', tone: 'green' },
+  REJECTED: { label: 'Отклонен', tone: 'red' },
+}
 
 /**
  * Shared page for income and expense transaction management.
@@ -56,6 +64,16 @@ export default function TransactionsPage({ type, title, subtitle }) {
     staleTime: 300000,
   })
 
+  const workflow = useMutation({
+    mutationFn: ({ id, action }) => api.post(`/transactions/${id}/${action}`),
+    onSuccess: (_, { action }) => {
+      toast.success(action === 'approve' ? 'Расход одобрен (признан в P&L)' : action === 'pay' ? 'Расход оплачен (отражен в движении денег)' : 'Расход отклонен')
+      qc.invalidateQueries({ queryKey: ['transactions'] })
+      qc.invalidateQueries({ queryKey: ['overview'] })
+    },
+    onError: (e) => toast.error(apiError(e).message),
+  })
+
   const remove = useMutation({
     mutationFn: (id) => api.delete(`/transactions/${id}`),
     onSuccess: () => {
@@ -75,7 +93,7 @@ export default function TransactionsPage({ type, title, subtitle }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-espresso">{title}</h1>
+          <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">{title}</h1>
           <p className="mt-1 text-[13.5px] text-stone">{subtitle}</p>
         </div>
         {canManage && (
@@ -140,8 +158,9 @@ export default function TransactionsPage({ type, title, subtitle }) {
                   <Th>Ресторан</Th>
                   <Th>Контрагент / описание</Th>
                   <Th>Счет</Th>
+                  {type === 'expense' && <Th>Статус</Th>}
                   <Th className="text-right">Сумма</Th>
-                  {canManage && <Th className="w-20" />}
+                  {canManage && <Th className="w-24" />}
                 </tr>
               </thead>
               <tbody>
@@ -157,12 +176,34 @@ export default function TransactionsPage({ type, title, subtitle }) {
                       )}
                     </Td>
                     <Td className="text-stone">{tx.account?.name}</Td>
+                    {type === 'expense' && (
+                      <Td>
+                        <Badge tone={(TX_STATUS[tx.status] || TX_STATUS.PAID).tone}>
+                          {(TX_STATUS[tx.status] || TX_STATUS.PAID).label}
+                        </Badge>
+                      </Td>
+                    )}
                     <Td className="text-right">
                       <Money value={tx.amount} className={type === 'income' ? 'font-semibold text-profit' : 'font-semibold'} />
                     </Td>
                     {canManage && (
                       <Td>
-                        <div className="flex justify-end gap-1 opacity-0 transition-opacity [tr:hover_&]:opacity-100">
+                        <div className="flex justify-end gap-1">
+                          {tx.status === 'SUBMITTED' && (
+                            <>
+                              <button title="Одобрить" onClick={() => workflow.mutate({ id: tx.id, action: 'approve' })} className="cursor-pointer rounded-lg p-1.5 text-profit hover:bg-profit-soft">
+                                <CheckCircle2 className="h-4 w-4" />
+                              </button>
+                              <button title="Отклонить" onClick={() => workflow.mutate({ id: tx.id, action: 'reject' })} className="cursor-pointer rounded-lg p-1.5 text-loss hover:bg-loss-soft">
+                                <XCircle className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
+                          {tx.status === 'APPROVED' && (
+                            <button title="Оплатить" onClick={() => workflow.mutate({ id: tx.id, action: 'pay' })} className="cursor-pointer rounded-lg p-1.5 text-gold-dark hover:bg-warn-soft">
+                              <HandCoins className="h-4 w-4" />
+                            </button>
+                          )}
                           <button
                             onClick={() => setModal({ mode: 'edit', tx })}
                             className="cursor-pointer rounded-lg p-1.5 text-stone hover:bg-cream hover:text-espresso"

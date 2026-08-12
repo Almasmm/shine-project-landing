@@ -11,11 +11,13 @@ import {
   Pagination, LoadingState, EmptyState, ErrorState,
 } from '@/components/ui'
 import { pct, number } from '@/lib/format'
+import { MenuEngineeringTab, VarianceTab } from './MenuAnalytics'
 import { cn, UNITS } from '@/lib/utils'
 
 export default function MenuFoodCost() {
   const { can } = useAuth()
   const { params } = useFilters()
+  const [tab, setTab] = useState('dishes')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -47,17 +49,42 @@ export default function MenuFoodCost() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-espresso">Меню и Food Cost</h1>
+          <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Меню и Food Cost</h1>
           <p className="mt-1 text-[13.5px] text-stone">
-            Себестоимость рассчитывается по технологической карте и средним ценам закупки
+            Технологические карты, menu engineering и контроль фактического расхода
           </p>
         </div>
-        {canManage && (
-          <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
-            <Plus className="h-4 w-4" /> Новое блюдо
-          </Button>
-        )}
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
+            {[
+              ['dishes', 'Блюда'],
+              ['engineering', 'Menu Engineering'],
+              ['variance', 'Variance'],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                onClick={() => setTab(value)}
+                className={cn(
+                  'cursor-pointer rounded-md px-3.5 py-2 text-[13px] font-medium transition-colors',
+                  tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {canManage && tab === 'dishes' && (
+            <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
+              <Plus className="h-4 w-4" /> Новое блюдо
+            </Button>
+          )}
+        </div>
       </div>
+
+      {tab === 'engineering' && <MenuEngineeringTab />}
+      {tab === 'variance' && <VarianceTab />}
+      {tab !== 'dishes' ? null : (
+      <>
 
       <Card>
         <div className="flex flex-wrap gap-3 px-6 pb-2 pt-5">
@@ -120,6 +147,8 @@ export default function MenuFoodCost() {
       </Card>
 
       {modal && <DishModal modal={modal} onClose={() => setModal(null)} canManage={canManage} />}
+      </>
+      )}
     </div>
   )
 }

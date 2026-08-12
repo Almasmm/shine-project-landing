@@ -52,7 +52,7 @@ export default function RestaurantsAdmin() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-espresso">Рестораны</h1>
+          <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Рестораны</h1>
           <p className="mt-1 text-[13.5px] text-stone">Управление ресторанами группы</p>
         </div>
         <div className="flex items-center gap-3">

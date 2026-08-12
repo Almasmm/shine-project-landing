@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts'
-import { Award, AlertTriangle, ArrowUpDown } from 'lucide-react'
+import { Award, AlertTriangle, ArrowUpDown, ArrowUpFromLine, ShoppingCart, Trash2, CalendarRange, HandCoins, ClipboardList, ChevronRight } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { KpiCard, ChartCard, Money, PctChange, ChartTooltip } from '@/components/dashboard'
@@ -31,6 +31,12 @@ export default function Overview() {
     queryFn: () => api.get('/dashboard/restaurant-performance', { params }).then((r) => r.data.data),
   })
 
+  const attention = useQuery({
+    queryKey: ['attention', params.restaurant_id],
+    queryFn: () => api.get('/dashboard/attention', { params: { restaurant_id: params.restaurant_id } }).then((r) => r.data.data),
+    staleTime: 120000,
+  })
+
   const cur = overview.data?.current
   const prev = overview.data?.previous
 
@@ -39,7 +45,7 @@ export default function Overview() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl font-semibold text-espresso">Обзор ресторанной группы</h1>
+        <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Обзор ресторанной группы</h1>
         <p className="mt-1 text-[13.5px] text-stone">
           {overview.data
             ? `Период: ${formatDateShort(overview.data.period.from)} — ${formatDateShort(overview.data.period.to)}`
@@ -110,6 +116,12 @@ export default function Overview() {
           </ComposedChart>
         </ResponsiveContainer>
       </ChartCard>
+
+      {/* Needs attention + quick actions */}
+      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+        <AttentionCard query={attention} />
+        <QuickActions />
+      </div>
 
       {/* Restaurant performance */}
       <PerformanceTable query={performance} />
@@ -199,6 +211,69 @@ function PerformanceTable({ query }) {
           </tbody>
         </Table>
       )}
+    </Card>
+  )
+}
+
+function AttentionCard({ query }) {
+  const alerts = query.data || []
+  return (
+    <Card>
+      <CardHeader
+        title="Требует внимания"
+        subtitle="Живые сигналы: просрочки, отклонения от таргетов, риски по деньгам"
+      />
+      {query.isLoading ? (
+        <div className="space-y-2 p-6">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-11" />)}
+        </div>
+      ) : !alerts.length ? (
+        <p className="px-6 pb-8 pt-2 text-[13.5px] text-profit">Все в порядке — критических сигналов нет.</p>
+      ) : (
+        <div className="max-h-[340px] divide-y divide-espresso/6 overflow-y-auto pb-2">
+          {alerts.map((a, i) => (
+            <Link key={i} to={a.link || '#'} className="group flex items-start gap-3 px-6 py-3 transition-colors hover:bg-cream/60">
+              <span className={cn(
+                'mt-0.5 h-2 w-2 shrink-0 rounded-full',
+                a.severity === 'high' ? 'bg-loss' : a.severity === 'medium' ? 'bg-gold' : 'bg-stone'
+              )} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-medium text-espresso">{a.title}</p>
+                <p className="truncate text-[12.5px] text-stone">{a.message}</p>
+              </div>
+              <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-mist transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function QuickActions() {
+  const actions = [
+    { to: '/dashboard/expenses', label: 'Расход', icon: ArrowUpFromLine },
+    { to: '/dashboard/purchases', label: 'Закупка', icon: ShoppingCart },
+    { to: '/dashboard/write-offs', label: 'Списание', icon: Trash2 },
+    { to: '/dashboard/events', label: 'Мероприятие', icon: CalendarRange },
+    { to: '/dashboard/debts', label: 'Платеж', icon: HandCoins },
+    { to: '/dashboard/inventory', label: 'Инвентаризация', icon: ClipboardList },
+  ]
+  return (
+    <Card>
+      <CardHeader title="Быстрые действия" subtitle="Ctrl+K — глобальный поиск и команды" />
+      <div className="grid grid-cols-2 gap-2.5 px-6 pb-6 sm:grid-cols-3">
+        {actions.map((a) => (
+          <Link
+            key={a.to + a.label}
+            to={a.to}
+            className="group flex flex-col items-center gap-2 rounded-xl border border-espresso/10 py-4 transition-all hover:border-gold/50 hover:bg-warn-soft/40"
+          >
+            <a.icon className="h-5 w-5 text-gold-dark" />
+            <span className="text-[12.5px] font-medium text-espresso">{a.label}</span>
+          </Link>
+        ))}
+      </div>
     </Card>
   )
 }

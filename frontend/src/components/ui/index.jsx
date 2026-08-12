@@ -3,16 +3,16 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X, Loader2, Inbox, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-/* ---------------------------------------------------------------- Button --- */
+/* ---------------------------------------------------------------- Button ---
+ * Primary = graphite. Accent (gold) reserved for the single main action.
+ */
 const buttonVariants = {
-  primary:
-    'bg-espresso text-ivory hover:bg-charcoal shadow-sm disabled:bg-stone',
-  gold: 'bg-gold text-white hover:bg-gold-dark shadow-sm disabled:bg-sand',
-  outline:
-    'border border-espresso/20 text-espresso hover:border-espresso/40 hover:bg-cream/60',
-  ghost: 'text-espresso hover:bg-cream/80',
+  primary: 'bg-espresso text-ivory hover:opacity-90 disabled:bg-mist',
+  gold: 'bg-gold text-white hover:bg-gold-dark disabled:bg-sand',
+  outline: 'border border-sand bg-white text-espresso hover:border-stone/60 hover:bg-cream/60',
+  ghost: 'text-walnut hover:bg-cream hover:text-espresso',
   danger: 'bg-loss text-white hover:opacity-90',
-  subtle: 'bg-cream text-espresso hover:bg-champagne/60',
+  subtle: 'bg-cream text-espresso hover:bg-linen',
 }
 
 export const Button = forwardRef(function Button(
@@ -21,15 +21,15 @@ export const Button = forwardRef(function Button(
 ) {
   const sizes = {
     sm: 'h-8 px-3 text-[13px]',
-    md: 'h-10 px-5 text-sm',
-    lg: 'h-12 px-7 text-[15px]',
+    md: 'h-9 px-4 text-[13.5px]',
+    lg: 'h-11 px-6 text-[14.5px]',
     icon: 'h-9 w-9',
   }
   return (
     <button
       ref={ref}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium tracking-wide transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer select-none',
+        'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer select-none whitespace-nowrap',
         buttonVariants[variant],
         sizes[size],
         className
@@ -37,20 +37,19 @@ export const Button = forwardRef(function Button(
       disabled={loading || props.disabled}
       {...props}
     >
-      {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+      {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       {children}
     </button>
   )
 })
 
-/* ------------------------------------------------------------------ Card --- */
+/* ------------------------------------------------------------------ Card ---
+ * Border-defined surface. No floating shadows.
+ */
 export function Card({ className, children, ...props }) {
   return (
     <div
-      className={cn(
-        'rounded-2xl border border-espresso/8 bg-white shadow-card',
-        className
-      )}
+      className={cn('rounded-xl bg-white shadow-card', className)}
       {...props}
     >
       {children}
@@ -60,10 +59,10 @@ export function Card({ className, children, ...props }) {
 
 export function CardHeader({ title, subtitle, action, className }) {
   return (
-    <div className={cn('flex items-start justify-between gap-4 px-6 pt-5 pb-1', className)}>
+    <div className={cn('flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-1', className)}>
       <div>
-        <h3 className="font-sans text-[15px] font-semibold text-espresso">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-[13px] text-stone">{subtitle}</p>}
+        <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-espresso">{title}</h3>
+        {subtitle && <p className="mt-0.5 text-[12.5px] text-stone">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -76,9 +75,9 @@ export const Input = forwardRef(function Input({ className, error, ...props }, r
     <input
       ref={ref}
       className={cn(
-        'h-10 w-full rounded-lg border bg-white px-3.5 text-sm text-espresso placeholder:text-mist transition-colors',
-        'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20',
-        error ? 'border-loss' : 'border-espresso/15',
+        'h-9 w-full rounded-lg border bg-white px-3 text-[13.5px] text-espresso placeholder:text-mist transition-colors',
+        'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/15',
+        error ? 'border-loss' : 'border-sand',
         className
       )}
       {...props}
@@ -91,9 +90,9 @@ export const Textarea = forwardRef(function Textarea({ className, error, ...prop
     <textarea
       ref={ref}
       className={cn(
-        'w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-espresso placeholder:text-mist transition-colors',
-        'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20',
-        error ? 'border-loss' : 'border-espresso/15',
+        'w-full rounded-lg border bg-white px-3 py-2 text-[13.5px] text-espresso placeholder:text-mist transition-colors',
+        'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/15',
+        error ? 'border-loss' : 'border-sand',
         className
       )}
       rows={4}
@@ -107,10 +106,10 @@ export const Select = forwardRef(function Select({ className, error, children, .
     <select
       ref={ref}
       className={cn(
-        'h-10 w-full cursor-pointer appearance-none rounded-lg border bg-white px-3.5 pr-9 text-sm text-espresso transition-colors',
-        "bg-[url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8377' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")] bg-[position:right_12px_center] bg-no-repeat",
-        'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20',
-        error ? 'border-loss' : 'border-espresso/15',
+        'h-9 w-full cursor-pointer appearance-none rounded-lg border bg-white px-3 pr-8 text-[13.5px] text-espresso transition-colors',
+        "bg-[url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236f6d66' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")] bg-[position:right_10px_center] bg-no-repeat",
+        'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/15',
+        error ? 'border-loss' : 'border-sand',
         className
       )}
       {...props}
@@ -124,23 +123,25 @@ export function Field({ label, error, required, children, className }) {
   return (
     <div className={cn('space-y-1.5', className)}>
       {label && (
-        <label className="block text-[13px] font-medium text-walnut">
+        <label className="block text-[12.5px] font-medium text-walnut">
           {label}
           {required && <span className="ml-0.5 text-gold">*</span>}
         </label>
       )}
       {children}
-      {error && <p className="text-[12.5px] text-loss">{error}</p>}
+      {error && <p className="text-[12px] text-loss">{error}</p>}
     </div>
   )
 }
 
-/* ----------------------------------------------------------------- Badge --- */
+/* ----------------------------------------------------------------- Badge ---
+ * Semantic pills. Color communicates state, never decoration.
+ */
 const badgeTones = {
   green: 'bg-profit-soft text-profit',
   red: 'bg-loss-soft text-loss',
-  gold: 'bg-warn-soft text-gold-dark',
-  blue: 'bg-[#e8eef7] text-[#3a5f9f]',
+  gold: 'bg-warn-soft text-warn',
+  blue: 'bg-info-soft text-info',
   neutral: 'bg-cream text-stone',
 }
 
@@ -148,7 +149,7 @@ export function Badge({ tone = 'neutral', className, children }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-[11.5px] font-medium leading-none',
         badgeTones[tone],
         className
       )}
@@ -163,26 +164,26 @@ export function Dialog({ open, onOpenChange, title, description, children, wide 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[1px] data-[state=open]:animate-fade-in" />
         <DialogPrimitive.Content
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-ivory p-6 shadow-modal data-[state=open]:animate-fade-up',
+            'fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white p-5 shadow-modal data-[state=open]:animate-fade-up',
             wide ? 'max-w-3xl' : 'max-w-lg'
           )}
         >
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <DialogPrimitive.Title className="font-sans text-lg font-semibold text-espresso">
+              <DialogPrimitive.Title className="text-[16px] font-semibold tracking-[-0.01em] text-espresso">
                 {title}
               </DialogPrimitive.Title>
               {description && (
-                <DialogPrimitive.Description className="mt-1 text-[13.5px] text-stone">
+                <DialogPrimitive.Description className="mt-1 text-[13px] text-stone">
                   {description}
                 </DialogPrimitive.Description>
               )}
             </div>
-            <DialogPrimitive.Close className="rounded-lg p-1.5 text-stone transition-colors hover:bg-cream hover:text-espresso cursor-pointer">
-              <X className="h-4.5 w-4.5" />
+            <DialogPrimitive.Close className="rounded-md p-1.5 text-stone transition-colors hover:bg-cream hover:text-espresso cursor-pointer">
+              <X className="h-4 w-4" />
             </DialogPrimitive.Close>
           </div>
           {children}
@@ -195,7 +196,7 @@ export function Dialog({ open, onOpenChange, title, description, children, wide 
 export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = 'Подтвердить', onConfirm, loading, danger }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description}>
-      <div className="mt-2 flex justify-end gap-3">
+      <div className="mt-2 flex justify-end gap-2.5">
         <Button variant="outline" onClick={() => onOpenChange(false)}>
           Отмена
         </Button>
@@ -209,14 +210,14 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
 
 /* --------------------------------------------------------------- States ---- */
 export function Skeleton({ className }) {
-  return <div className={cn('animate-pulse rounded-lg bg-espresso/8', className)} />
+  return <div className={cn('animate-pulse rounded-md bg-cream', className)} />
 }
 
 export function LoadingState({ rows = 4 }) {
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-2.5 p-5">
       {Array.from({ length: rows }).map((_, i) => (
-        <Skeleton key={i} className="h-12 w-full" />
+        <Skeleton key={i} className="h-10 w-full" />
       ))}
     </div>
   )
@@ -224,13 +225,13 @@ export function LoadingState({ rows = 4 }) {
 
 export function EmptyState({ title = 'Пока пусто', description, action, icon: Icon = Inbox }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-cream">
-        <Icon className="h-5.5 w-5.5 text-stone" />
+    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cream">
+        <Icon className="h-4.5 w-4.5 text-stone" />
       </div>
       <div>
-        <p className="font-medium text-espresso">{title}</p>
-        {description && <p className="mt-1 max-w-sm text-[13.5px] text-stone">{description}</p>}
+        <p className="text-[14px] font-medium text-espresso">{title}</p>
+        {description && <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-stone">{description}</p>}
       </div>
       {action}
     </div>
@@ -239,11 +240,11 @@ export function EmptyState({ title = 'Пока пусто', description, action,
 
 export function ErrorState({ message = 'Не удалось загрузить данные', onRetry }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-loss-soft">
-        <AlertTriangle className="h-5.5 w-5.5 text-loss" />
+    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-loss-soft">
+        <AlertTriangle className="h-4.5 w-4.5 text-loss" />
       </div>
-      <p className="text-[14px] text-espresso">{message}</p>
+      <p className="text-[13.5px] text-espresso">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           Повторить
@@ -256,13 +257,15 @@ export function ErrorState({ message = 'Не удалось загрузить �
 /* ----------------------------------------------------------- Pagination ---- */
 export function Pagination({ meta, onPage }) {
   if (!meta || meta.last_page <= 1) return null
-  const { current_page, last_page, total } = meta
+  const { current_page, last_page, total, per_page } = meta
+  const from = (current_page - 1) * per_page + 1
+  const to = Math.min(current_page * per_page, total)
   return (
-    <div className="flex items-center justify-between border-t border-espresso/8 px-6 py-3.5">
-      <p className="text-[13px] text-stone">
-        Стр. {current_page} из {last_page} · всего {total}
+    <div className="flex items-center justify-between border-t border-espresso/6 px-5 py-3">
+      <p className="tabular-nums text-[12.5px] text-stone">
+        {from}–{to} из {total}
       </p>
-      <div className="flex gap-2">
+      <div className="flex gap-1.5">
         <Button variant="outline" size="sm" disabled={current_page <= 1} onClick={() => onPage(current_page - 1)}>
           Назад
         </Button>
@@ -274,10 +277,12 @@ export function Pagination({ meta, onPage }) {
   )
 }
 
-/* ------------------------------------------------------------ Table -------- */
+/* ------------------------------------------------------------ Table --------
+ * Enterprise density: 44px rows, sticky header, right-aligned numerics.
+ */
 export function Table({ children, className }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="max-h-[70vh] overflow-auto">
       <table className={cn('w-full text-left text-sm', className)}>{children}</table>
     </div>
   )
@@ -287,7 +292,7 @@ export function Th({ className, children, ...props }) {
   return (
     <th
       className={cn(
-        'whitespace-nowrap border-b border-espresso/10 px-4 py-3 text-[12px] font-semibold uppercase tracking-wider text-stone first:pl-6 last:pr-6',
+        'sticky top-0 z-10 whitespace-nowrap border-b border-espresso/8 bg-white px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-stone first:pl-5 last:pr-5',
         className
       )}
       {...props}
@@ -301,7 +306,7 @@ export function Td({ className, children, ...props }) {
   return (
     <td
       className={cn(
-        'border-b border-espresso/6 px-4 py-3.5 align-middle text-[13.5px] text-espresso first:pl-6 last:pr-6',
+        'border-b border-espresso/5 px-3.5 py-2.5 align-middle text-[13px] leading-snug text-espresso first:pl-5 last:pr-5',
         className
       )}
       {...props}

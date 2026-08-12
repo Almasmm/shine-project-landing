@@ -10,7 +10,7 @@ class EventBooking extends Model
 {
     use SoftDeletes;
 
-    public const STATUSES = ['NEW', 'CONTACTED', 'NEGOTIATION', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
+    public const STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL_SENT', 'NEGOTIATION', 'DEPOSIT_PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
     public const EVENT_TYPES = [
         'BIRTHDAY', 'WEDDING', 'CORPORATE', 'BANQUET', 'BUSINESS_DINNER',
         'PRIVATE_DINNER', 'PRESENTATION', 'ANNIVERSARY', 'OTHER',
@@ -19,7 +19,7 @@ class EventBooking extends Model
     protected $fillable = [
         'public_id', 'company_id', 'restaurant_id', 'event_space_id', 'customer_id',
         'date', 'start_time', 'end_time', 'duration_hours', 'guests', 'event_type',
-        'options', 'comment', 'status', 'estimated_budget', 'deposit', 'final_amount',
+        'options', 'comment', 'status', 'estimated_budget', 'agreed_amount', 'deposit', 'final_amount',
         'manager_id', 'help_choose',
     ];
 
@@ -28,6 +28,7 @@ class EventBooking extends Model
         'options' => 'array',
         'help_choose' => 'boolean',
         'estimated_budget' => 'decimal:2',
+        'agreed_amount' => 'decimal:2',
         'deposit' => 'decimal:2',
         'final_amount' => 'decimal:2',
     ];
@@ -50,6 +51,11 @@ class EventBooking extends Model
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(EventPayment::class);
     }
 
     public static function generatePublicId(): string

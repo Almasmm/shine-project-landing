@@ -68,8 +68,70 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/dashboard/restaurants/{restaurant}', [DashboardController::class, 'restaurantDetail']);
     Route::get('/dashboard/sales', [DashboardController::class, 'sales']);
 
+    Route::get('/dashboard/attention', [DashboardController::class, 'attention']);
+
+    // Sales orders (checks)
+    Route::get('/orders', [\App\Http\Controllers\Api\OrderController::class, 'index']);
+    Route::post('/orders', [\App\Http\Controllers\Api\OrderController::class, 'store']);
+    Route::get('/orders/{order}', [\App\Http\Controllers\Api\OrderController::class, 'show']);
+    Route::put('/orders/{order}/items', [\App\Http\Controllers\Api\OrderController::class, 'updateItems']);
+    Route::post('/orders/{order}/close', [\App\Http\Controllers\Api\OrderController::class, 'close']);
+    Route::post('/orders/{order}/refund', [\App\Http\Controllers\Api\OrderController::class, 'refund']);
+    Route::post('/orders/{order}/cancel', [\App\Http\Controllers\Api\OrderController::class, 'cancel']);
+
+    // Cash shifts
+    Route::get('/shifts', [\App\Http\Controllers\Api\CashShiftController::class, 'index']);
+    Route::post('/shifts', [\App\Http\Controllers\Api\CashShiftController::class, 'open']);
+    Route::get('/shifts/{shift}', [\App\Http\Controllers\Api\CashShiftController::class, 'show']);
+    Route::post('/shifts/{shift}/close', [\App\Http\Controllers\Api\CashShiftController::class, 'close']);
+    Route::post('/shifts/{shift}/movements', [\App\Http\Controllers\Api\CashShiftController::class, 'addMovement']);
+
+    // Goods receipts & purchase requests
+    Route::get('/goods-receipts', [\App\Http\Controllers\Api\GoodsReceiptController::class, 'index']);
+    Route::post('/goods-receipts', [\App\Http\Controllers\Api\GoodsReceiptController::class, 'store']);
+    Route::get('/goods-receipts/{receipt}', [\App\Http\Controllers\Api\GoodsReceiptController::class, 'show']);
+    Route::get('/purchase-requests', [\App\Http\Controllers\Api\PurchaseRequestController::class, 'index']);
+    Route::post('/purchase-requests', [\App\Http\Controllers\Api\PurchaseRequestController::class, 'store']);
+    Route::get('/purchase-requests/{purchaseRequest}', [\App\Http\Controllers\Api\PurchaseRequestController::class, 'show']);
+    Route::post('/purchase-requests/{purchaseRequest}/status', [\App\Http\Controllers\Api\PurchaseRequestController::class, 'changeStatus']);
+
+    // Inventory counts
+    Route::get('/inventory-counts', [\App\Http\Controllers\Api\InventoryCountController::class, 'index']);
+    Route::post('/inventory-counts', [\App\Http\Controllers\Api\InventoryCountController::class, 'store']);
+    Route::get('/inventory-counts/{count}', [\App\Http\Controllers\Api\InventoryCountController::class, 'show']);
+    Route::put('/inventory-counts/{count}/items', [\App\Http\Controllers\Api\InventoryCountController::class, 'updateItems']);
+    Route::post('/inventory-counts/{count}/complete', [\App\Http\Controllers\Api\InventoryCountController::class, 'complete']);
+    Route::post('/inventory-counts/{count}/cancel', [\App\Http\Controllers\Api\InventoryCountController::class, 'cancel']);
+
+    // Production
+    Route::get('/production', [\App\Http\Controllers\Api\ProductionController::class, 'index']);
+    Route::post('/production', [\App\Http\Controllers\Api\ProductionController::class, 'store']);
+    Route::get('/production/semi-finished', [\App\Http\Controllers\Api\ProductionController::class, 'semiFinished']);
+    Route::put('/production/recipes/{product}', [\App\Http\Controllers\Api\ProductionController::class, 'saveRecipe']);
+    Route::post('/production/{batch}/complete', [\App\Http\Controllers\Api\ProductionController::class, 'complete']);
+
+    // Expense workflow + account transfers
+    Route::post('/transactions/{transaction}/approve', [TransactionController::class, 'approve']);
+    Route::post('/transactions/{transaction}/reject', [TransactionController::class, 'reject']);
+    Route::post('/transactions/{transaction}/pay', [TransactionController::class, 'pay']);
+    Route::post('/accounts/transfer', [AccountController::class, 'transfer']);
+
+    // Event financials
+    Route::post('/events/{event}/payments', [\App\Http\Controllers\Api\EventPaymentController::class, 'store']);
+    Route::get('/events/{event}/profitability', [\App\Http\Controllers\Api\EventPaymentController::class, 'profitability']);
+    Route::get('/event-profitability-ranking', [\App\Http\Controllers\Api\EventPaymentController::class, 'ranking']);
+
+    // Budgets
+    Route::get('/budgets', [\App\Http\Controllers\Api\BudgetController::class, 'index']);
+    Route::post('/budgets', [\App\Http\Controllers\Api\BudgetController::class, 'upsert']);
+
     // Reports
     Route::get('/reports/pnl', [ReportController::class, 'pnl']);
+    Route::get('/reports/pnl-details', [ReportController::class, 'pnlDetails']);
+    Route::get('/reports/cash-forecast', [ReportController::class, 'cashForecast']);
+    Route::get('/reports/menu-engineering', [ReportController::class, 'menuEngineering']);
+    Route::get('/reports/food-cost-variance', [ReportController::class, 'foodCostVariance']);
+    Route::get('/reports/daily', [ReportController::class, 'daily']);
     Route::get('/reports/cash-flow', [ReportController::class, 'cashFlow']);
     Route::get('/reports/comparison', [ReportController::class, 'comparison']);
     Route::get('/reports/write-offs', [ReportController::class, 'writeOffs']);

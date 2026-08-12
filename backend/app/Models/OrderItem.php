@@ -9,9 +9,9 @@ class OrderItem extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['order_id', 'menu_item_id', 'quantity', 'price', 'total'];
+    protected $fillable = ['order_id', 'menu_item_id', 'quantity', 'price', 'discount', 'total', 'unit_cost', 'cost_total'];
 
-    protected $casts = ['price' => 'decimal:2', 'total' => 'decimal:2'];
+    protected $casts = ['price' => 'decimal:2', 'discount' => 'decimal:2', 'total' => 'decimal:2', 'unit_cost' => 'decimal:4', 'cost_total' => 'decimal:2'];
 
     public function order(): BelongsTo
     {

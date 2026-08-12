@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDownToLine, ArrowUpFromLine, Wallet } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -6,6 +7,72 @@ import { Money } from '@/components/dashboard'
 import { Card, CardHeader, Table, Th, Td, ErrorState, LoadingState } from '@/components/ui'
 import { formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
+
+function ForecastCard() {
+  const [days, setDays] = useState(14)
+  const { data, isLoading } = useQuery({
+    queryKey: ['cash-forecast', days],
+    queryFn: () => api.get('/reports/cash-forecast', { params: { days } }).then((r) => r.data.data),
+  })
+
+  const rows = data ? [
+    ['Деньги сейчас (все счета)', data.current_cash, false],
+    ['+ Прогноз выручки (средняя за 28 дней)', data.projected_sales, false],
+    ['+ Дебиторка к получению', data.receivables_due, false],
+    ['+ Ожидаемые оплаты мероприятий', data.event_inflow, false],
+    ['− Счета поставщиков к оплате', -data.payables_due, true],
+    ['− Зарплаты к выплате', -data.pending_payroll, true],
+    ['− Одобренные неоплаченные расходы', -data.approved_unpaid_expenses, true],
+    ['− Регулярные платежи (аренда, связь...)', -data.recurring_expenses, true],
+  ] : []
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-6 pt-5">
+        <div>
+          <h3 className="font-sans text-[15px] font-semibold text-espresso">Прогноз денежных средств</h3>
+          <p className="mt-0.5 text-[13px] text-stone">Из текущих остатков, долгов, зарплат и регулярных платежей</p>
+        </div>
+        <div className="flex rounded-lg border border-espresso/12 p-0.5">
+          {[7, 14, 30].map((d) => (
+            <button
+              key={d}
+              onClick={() => setDays(d)}
+              className={cn(
+                'cursor-pointer rounded-md px-3.5 py-1.5 text-[12.5px] font-medium transition-colors',
+                days === d ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
+              )}
+            >
+              {d} дней
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-6 p-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-1.5">
+          {isLoading ? <p className="text-[13px] text-stone">Загрузка...</p> : rows.map(([label, value]) => (
+            <div key={label} className="flex justify-between border-b border-espresso/5 py-1.5 text-[13.5px]">
+              <span className="text-walnut">{label}</span>
+              <Money value={value} className={cn('font-medium', value < 0 && 'text-loss')} />
+            </div>
+          ))}
+        </div>
+        <div className={cn(
+          'flex flex-col justify-center rounded-2xl p-6 text-center',
+          (data?.projected_closing_balance ?? 0) >= 0 ? 'bg-profit-soft' : 'bg-loss-soft'
+        )}>
+          <p className="text-[12px] uppercase tracking-wider text-stone">Прогнозный остаток через {days} дней</p>
+          <p className={cn('tabular-nums mt-2 text-3xl font-bold', (data?.projected_closing_balance ?? 0) >= 0 ? 'text-profit' : 'text-loss')}>
+            {isLoading ? '…' : <Money value={data?.projected_closing_balance} />}
+          </p>
+          {(data?.projected_closing_balance ?? 0) < 0 && (
+            <p className="mt-2 text-[12.5px] text-loss">Потребуется финансирование или перенос платежей</p>
+          )}
+        </div>
+      </div>
+    </Card>
+  )
+}
 
 const SECTIONS = {
   operating: 'Операционная деятельность',
@@ -26,7 +93,7 @@ export default function CashFlow() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl font-semibold text-espresso">Движение денежных средств</h1>
+        <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Движение денежных средств</h1>
         <p className="mt-1 text-[13.5px] text-stone">
           {data ? `${formatDateShort(data.period.from)} — ${formatDateShort(data.period.to)}` : 'Загрузка...'}
         </p>
@@ -49,6 +116,8 @@ export default function CashFlow() {
           </Card>
         ))}
       </div>
+
+      <ForecastCard />
 
       <Card>
         <CardHeader title="Потоки по видам деятельности" />

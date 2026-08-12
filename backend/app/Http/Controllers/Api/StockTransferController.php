@@ -83,6 +83,9 @@ class StockTransferController extends Controller
 
         if ($data['status'] === 'RECEIVED') {
             $transfer = $inventory->receiveTransfer($transfer, $request->user()->id);
+        } elseif ($data['status'] === 'IN_TRANSIT') {
+            // Shipping deducts source stock — goods become IN_TRANSIT.
+            $transfer = $inventory->shipTransfer($transfer, $request->user()->id);
         } else {
             $allowed = match ($old) {
                 'DRAFT' => ['REQUESTED', 'CANCELLED'],
@@ -94,6 +97,25 @@ class StockTransferController extends Controller
             if (! in_array($data['status'], $allowed)) {
                 throw ValidationException::withMessages(['status' => "Недопустимый переход статуса: {$old} → {$data['status']}."]);
             }
+
+            // Cancelling a shipped transfer returns the in-transit goods to the source.
+            if ($old === 'IN_TRANSIT' && $data['status'] === 'CANCELLED' && $transfer->shipped_at && ! $transfer->received_at) {
+                foreach ($transfer->items as $item) {
+                    $inventory->applyMovement(
+                        companyId: $transfer->company_id,
+                        warehouseId: $transfer->from_warehouse_id,
+                        productId: $item->product_id,
+                        type: 'RETURN',
+                        quantity: (float) $item->quantity,
+                        unitCost: (float) $item->unit_cost,
+                        referenceType: StockTransfer::class,
+                        referenceId: $transfer->id,
+                        note: "Отмена перемещения {$transfer->number}",
+                        userId: $request->user()->id,
+                    );
+                }
+            }
+
             $transfer->update(['status' => $data['status']]);
         }
 

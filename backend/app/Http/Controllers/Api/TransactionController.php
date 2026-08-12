@@ -24,6 +24,7 @@ class TransactionController extends Controller
             ->where('company_id', $request->user()->company_id)
             ->where(fn ($q) => $q->whereIn('restaurant_id', $ids)->orWhereNull('restaurant_id'))
             ->when($request->query('type'), fn ($q, $t) => $q->where('type', $t))
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->query('category_id'), fn ($q, $c) => $q->where('category_id', $c))
             ->when($request->query('account_id'), fn ($q, $a) => $q->where('account_id', $a))
             ->when($request->query('date_from'), fn ($q, $d) => $q->where('date', '>=', $d))
@@ -45,12 +46,27 @@ class TransactionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        Gate::authorize('manage-finance');
+        Gate::authorize('view-finance'); // managers may submit; approval is gated below
         $data = $this->validatePayload($request);
         $this->assertRestaurantAccess($request, $data['restaurant_id'] ?? null);
 
+        // Approval workflow: large expenses require an explicit approval step.
+        $threshold = (float) (\App\Models\Company::find($request->user()->company_id)?->settings['expense_approval_threshold'] ?? 500000);
+        $needsApproval = $data['type'] === 'expense'
+            && (float) $data['amount'] >= $threshold
+            && ! $request->user()->can('manage-finance');
+
+        $status = $needsApproval ? 'SUBMITTED' : 'PAID';
+
+        $eventId = $data['event_booking_id'] ?? null;
+        unset($data['event_booking_id']);
+
         $transaction = Transaction::create([
             ...$data,
+            'status' => $status,
+            'paid_date' => $status === 'PAID' ? ($data['paid_date'] ?? $data['date']) : null,
+            'reference_type' => $eventId ? \App\Models\EventBooking::class : null,
+            'reference_id' => $eventId,
             'company_id' => $request->user()->company_id,
             'created_by' => $request->user()->id,
         ]);
@@ -105,6 +121,56 @@ class TransactionController extends Controller
             'payment_method' => ['nullable', 'in:cash,card,bank_transfer,online'],
             'counterparty_name' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'paid_date' => ['nullable', 'date'],
+            'event_booking_id' => ['nullable', 'integer', 'exists:event_bookings,id'],
         ]);
+    }
+
+    /** Approve a submitted expense: it is now recognized in P&L (accrual). */
+    public function approve(Request $request, Transaction $transaction): JsonResponse
+    {
+        Gate::authorize('manage-finance');
+        abort_unless($transaction->company_id === $request->user()->company_id, 404);
+        abort_unless($transaction->status === 'SUBMITTED', 422, 'Одобрить можно только отправленную операцию.');
+
+        $transaction->update(['status' => 'APPROVED']);
+        AuditLog::write('approved', Transaction::class, $transaction->id, ['status' => 'SUBMITTED'], ['status' => 'APPROVED']);
+
+        return response()->json(['data' => $transaction->fresh(['account', 'category', 'restaurant'])]);
+    }
+
+    public function reject(Request $request, Transaction $transaction): JsonResponse
+    {
+        Gate::authorize('manage-finance');
+        abort_unless($transaction->company_id === $request->user()->company_id, 404);
+        abort_unless(in_array($transaction->status, ['SUBMITTED', 'APPROVED']), 422, 'Операция уже обработана.');
+
+        $old = $transaction->status;
+        $transaction->update(['status' => 'REJECTED']);
+        AuditLog::write('rejected', Transaction::class, $transaction->id, ['status' => $old], ['status' => 'REJECTED']);
+
+        return response()->json(['data' => $transaction->fresh(['account', 'category', 'restaurant'])]);
+    }
+
+    /** Pay an approved expense: only now the money leaves the account (cash flow). */
+    public function pay(Request $request, Transaction $transaction): JsonResponse
+    {
+        Gate::authorize('manage-finance');
+        abort_unless($transaction->company_id === $request->user()->company_id, 404);
+        abort_unless(in_array($transaction->status, ['SUBMITTED', 'APPROVED']), 422, 'Операция уже оплачена или отклонена.');
+
+        $data = $request->validate([
+            'paid_date' => ['nullable', 'date'],
+            'account_id' => ['nullable', 'integer', 'exists:accounts,id'],
+        ]);
+
+        $transaction->update([
+            'status' => 'PAID',
+            'paid_date' => $data['paid_date'] ?? now()->toDateString(),
+            'account_id' => $data['account_id'] ?? $transaction->account_id,
+        ]);
+        AuditLog::write('paid', Transaction::class, $transaction->id, null, ['paid_date' => (string) $transaction->paid_date]);
+
+        return response()->json(['data' => $transaction->fresh(['account', 'category', 'restaurant'])]);
     }
 }

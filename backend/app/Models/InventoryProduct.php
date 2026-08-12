@@ -15,10 +15,10 @@ class InventoryProduct extends Model
 
     protected $fillable = [
         'company_id', 'category_id', 'name', 'sku', 'unit', 'min_stock',
-        'avg_price', 'preferred_supplier_id', 'is_active',
+        'avg_price', 'preferred_supplier_id', 'is_active', 'is_semi_finished',
     ];
 
-    protected $casts = ['min_stock' => 'decimal:3', 'avg_price' => 'decimal:4', 'is_active' => 'boolean'];
+    protected $casts = ['min_stock' => 'decimal:3', 'avg_price' => 'decimal:4', 'is_active' => 'boolean', 'is_semi_finished' => 'boolean'];
 
     public function category(): BelongsTo
     {
@@ -38,5 +38,10 @@ class InventoryProduct extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class, 'product_id');
+    }
+
+    public function productionRecipe(): HasMany
+    {
+        return $this->hasMany(ProductRecipeItem::class, 'product_id');
     }
 }

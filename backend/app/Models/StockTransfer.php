@@ -10,7 +10,9 @@ class StockTransfer extends Model
 {
     public const STATUSES = ['DRAFT', 'REQUESTED', 'APPROVED', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'];
 
-    protected $fillable = ['company_id', 'from_warehouse_id', 'to_warehouse_id', 'number', 'status', 'note', 'created_by'];
+    protected $fillable = ['company_id', 'from_warehouse_id', 'to_warehouse_id', 'number', 'status', 'note', 'created_by', 'shipped_at', 'received_at'];
+
+    protected $casts = ['shipped_at' => 'datetime', 'received_at' => 'datetime'];
 
     public function fromWarehouse(): BelongsTo
     {

@@ -13,10 +13,10 @@ class Transaction extends Model
     protected $fillable = [
         'company_id', 'restaurant_id', 'account_id', 'category_id', 'type', 'amount', 'date',
         'payment_method', 'counterparty_type', 'counterparty_id', 'counterparty_name',
-        'description', 'reference_type', 'reference_id', 'attachment_path', 'created_by', 'reversal_of_id',
+        'description', 'reference_type', 'reference_id', 'attachment_path', 'created_by', 'reversal_of_id', 'status', 'paid_date',
     ];
 
-    protected $casts = ['date' => 'date:Y-m-d', 'amount' => 'decimal:2'];
+    protected $casts = ['date' => 'date:Y-m-d', 'paid_date' => 'date:Y-m-d', 'amount' => 'decimal:2'];
 
     public function account(): BelongsTo
     {

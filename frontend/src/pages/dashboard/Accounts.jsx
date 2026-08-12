@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Plus, Pencil, Landmark, CreditCard, Banknote, Wallet } from 'lucide-react'
+import { Plus, Pencil, Landmark, CreditCard, Banknote, Wallet, ArrowLeftRight } from 'lucide-react'
 import { api, apiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { Money } from '@/components/dashboard'
@@ -31,13 +31,18 @@ export default function Accounts() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-espresso">Счета</h1>
+          <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Счета</h1>
           <p className="mt-1 text-[13.5px] text-stone">Кассы, банковские счета и карты компании</p>
         </div>
         {can('manage_finance') && (
-          <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
-            <Plus className="h-4 w-4" /> Добавить счет
-          </Button>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => setModal({ mode: 'transfer' })}>
+              <ArrowLeftRight className="h-4 w-4" /> Перевод между счетами
+            </Button>
+            <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
+              <Plus className="h-4 w-4" /> Добавить счет
+            </Button>
+          </div>
         )}
       </div>
 
@@ -87,7 +92,9 @@ export default function Accounts() {
         </div>
       )}
 
-      {modal && <AccountModal modal={modal} onClose={() => setModal(null)} />}
+      {modal && modal.mode === 'transfer'
+        ? <TransferModal accounts={data || []} onClose={() => setModal(null)} />
+        : modal && <AccountModal modal={modal} onClose={() => setModal(null)} />}
     </div>
   )
 }
@@ -168,6 +175,63 @@ function AccountModal({ modal, onClose }) {
           <Button variant="gold" loading={save.isPending} onClick={() => save.mutate()}>
             {isEdit ? 'Сохранить' : 'Создать'}
           </Button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+function TransferModal({ accounts, onClose }) {
+  const qc = useQueryClient()
+  const [form, setForm] = useState({
+    from_account_id: '', to_account_id: '', amount: '',
+    date: new Date().toISOString().slice(0, 10), description: '',
+  })
+  const [errors, setErrors] = useState({})
+
+  const save = useMutation({
+    mutationFn: () => api.post('/accounts/transfer', form),
+    onSuccess: () => {
+      toast.success('Перевод проведен: балансы обновлены, P&L не затронут')
+      qc.invalidateQueries({ queryKey: ['accounts'] })
+      onClose()
+    },
+    onError: (e) => setErrors(apiError(e).errors),
+  })
+
+  return (
+    <Dialog open onOpenChange={onClose} title="Перевод между счетами" description="Это не доход и не расход — деньги двигаются внутри компании.">
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Со счета" error={errors.from_account_id?.[0]} required>
+            <Select value={form.from_account_id} onChange={(e) => setForm((f) => ({ ...f, from_account_id: e.target.value }))}>
+              <option value="">Выберите счет</option>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="На счет" error={errors.to_account_id?.[0]} required>
+            <Select value={form.to_account_id} onChange={(e) => setForm((f) => ({ ...f, to_account_id: e.target.value }))}>
+              <option value="">Выберите счет</option>
+              {accounts.filter((a) => String(a.id) !== String(form.from_account_id)).map((a) => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Сумма, ₸" error={errors.amount?.[0]} required>
+            <Input type="number" min="0" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
+          </Field>
+          <Field label="Дата" required>
+            <Input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+          </Field>
+        </div>
+        <Field label="Назначение">
+          <Input value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Инкассация, пополнение кассы..." />
+        </Field>
+        <div className="flex justify-end gap-3">
+          <Button variant="outline" onClick={onClose}>Отмена</Button>
+          <Button variant="gold" loading={save.isPending} onClick={() => save.mutate()}>Перевести</Button>
         </div>
       </div>
     </Dialog>

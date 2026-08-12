@@ -3,17 +3,11 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { useAuth } from '@/context/AuthContext'
 import { FiltersProvider } from '@/context/FiltersContext'
-import PublicLayout from '@/layouts/PublicLayout'
 import DashboardLayout from '@/layouts/DashboardLayout'
 import { LoadingState } from '@/components/ui'
 
-// Public pages
-import Home from '@/pages/public/Home'
-const Restaurants = lazy(() => import('@/pages/public/Restaurants'))
-const RestaurantDetail = lazy(() => import('@/pages/public/RestaurantDetail'))
-const EventBookingPage = lazy(() => import('@/pages/public/EventBooking'))
-const About = lazy(() => import('@/pages/public/About'))
-const Contacts = lazy(() => import('@/pages/public/Contacts'))
+// Public site is a single immersive landing page.
+import Landing from '@/pages/public/Landing'
 
 // Auth
 const Login = lazy(() => import('@/pages/auth/Login'))
@@ -26,6 +20,7 @@ const RestaurantDashboard = lazy(() => import('@/pages/dashboard/RestaurantDashb
 const RestaurantsAdmin = lazy(() => import('@/pages/dashboard/RestaurantsAdmin'))
 const EventsCrm = lazy(() => import('@/pages/dashboard/EventsCrm'))
 const Sales = lazy(() => import('@/pages/dashboard/Sales'))
+const Shifts = lazy(() => import('@/pages/dashboard/Shifts'))
 const Income = lazy(() => import('@/pages/dashboard/Income'))
 const Expenses = lazy(() => import('@/pages/dashboard/Expenses'))
 const Pnl = lazy(() => import('@/pages/dashboard/Pnl'))
@@ -73,14 +68,13 @@ export default function App() {
         }
       >
         <Routes>
-          <Route element={<PublicLayout />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/restaurants" element={<Restaurants />} />
-            <Route path="/restaurants/:slug" element={<RestaurantDetail />} />
-            <Route path="/events" element={<EventBookingPage />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/contacts" element={<Contacts />} />
-          </Route>
+          <Route path="/" element={<Landing />} />
+          {/* Legacy public URLs collapse into landing sections */}
+          <Route path="/restaurants" element={<Navigate to="/#restaurants" replace />} />
+          <Route path="/restaurants/:slug" element={<Navigate to="/#restaurants" replace />} />
+          <Route path="/events" element={<Navigate to="/#booking" replace />} />
+          <Route path="/about" element={<Navigate to="/#philosophy" replace />} />
+          <Route path="/contacts" element={<Navigate to="/#location" replace />} />
 
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -101,6 +95,7 @@ export default function App() {
             <Route path="restaurants/:id" element={<RestaurantDashboard />} />
             <Route path="events" element={<EventsCrm />} />
             <Route path="sales" element={<Sales />} />
+            <Route path="shifts" element={<Shifts />} />
             <Route path="income" element={<Income />} />
             <Route path="expenses" element={<Expenses />} />
             <Route path="pnl" element={<Pnl />} />

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryMovement extends Model
 {
-    public const TYPES = ['RECEIPT', 'ISSUE', 'WRITE_OFF', 'TRANSFER_IN', 'TRANSFER_OUT', 'ADJUSTMENT'];
+    public const TYPES = ['RECEIPT', 'ISSUE', 'SALE_CONSUMPTION', 'WRITE_OFF', 'TRANSFER_IN', 'TRANSFER_OUT', 'ADJUSTMENT', 'INVENTORY_SURPLUS', 'INVENTORY_SHORTAGE', 'PRODUCTION_IN', 'PRODUCTION_OUT', 'RETURN'];
 
     protected $fillable = [
         'company_id', 'warehouse_id', 'product_id', 'type', 'quantity', 'unit_cost',

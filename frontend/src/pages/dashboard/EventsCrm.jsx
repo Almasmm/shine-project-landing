@@ -39,7 +39,7 @@ export default function EventsCrm() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-espresso">Мероприятия</h1>
+          <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Мероприятия</h1>
           <p className="mt-1 text-[13.5px] text-stone">Заявки с сайта и воронка мероприятий</p>
         </div>
         <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
@@ -292,7 +292,7 @@ function EventDetail({ id, onClose }) {
   const f = form || {
     status: ev?.status || 'NEW',
     estimated_budget: ev?.estimated_budget || '',
-    deposit: ev?.deposit || '',
+    agreed_amount: ev?.agreed_amount || '',
     final_amount: ev?.final_amount || '',
     comment: ev?.comment || '',
   }
@@ -354,8 +354,8 @@ function EventDetail({ id, onClose }) {
             <Field label="Оценка бюджета, ₸">
               <Input type="number" min="0" value={f.estimated_budget} onChange={(e) => setForm({ ...f, estimated_budget: e.target.value })} />
             </Field>
-            <Field label="Депозит, ₸">
-              <Input type="number" min="0" value={f.deposit} onChange={(e) => setForm({ ...f, deposit: e.target.value })} />
+            <Field label="Согласованная сумма, ₸">
+              <Input type="number" min="0" value={f.agreed_amount} onChange={(e) => setForm({ ...f, agreed_amount: e.target.value })} />
             </Field>
             <Field label="Итоговая сумма, ₸">
               <Input type="number" min="0" value={f.final_amount} onChange={(e) => setForm({ ...f, final_amount: e.target.value })} />
@@ -371,6 +371,8 @@ function EventDetail({ id, onClose }) {
             </p>
           )}
 
+          <EventFinance event={ev} />
+
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={onClose}>Закрыть</Button>
             <Button
@@ -380,7 +382,7 @@ function EventDetail({ id, onClose }) {
                 update.mutate({
                   status: f.status,
                   estimated_budget: f.estimated_budget || null,
-                  deposit: f.deposit || null,
+                  agreed_amount: f.agreed_amount || null,
                   final_amount: f.final_amount || null,
                   comment: f.comment || null,
                 })
@@ -392,5 +394,116 @@ function EventDetail({ id, onClose }) {
         </div>
       )}
     </Dialog>
+  )
+}
+
+/* ------------------------------------------------------- Event financials --- */
+function EventFinance({ event }) {
+  const qc = useQueryClient()
+  const [payForm, setPayForm] = useState(null)
+
+  const { data: fin } = useQuery({
+    queryKey: ['event-finance', event.id],
+    queryFn: () => api.get(`/events/${event.id}/profitability`).then((r) => r.data.data),
+  })
+
+  const { data: accounts } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: () => api.get('/accounts').then((r) => r.data.data),
+    staleTime: 300000,
+  })
+
+  const addPayment = useMutation({
+    mutationFn: () => api.post(`/events/${event.id}/payments`, payForm),
+    onSuccess: () => {
+      toast.success('Платеж проведен: деньги на счете, cash flow обновлен')
+      setPayForm(null)
+      qc.invalidateQueries({ queryKey: ['event-finance', event.id] })
+      qc.invalidateQueries({ queryKey: ['event', event.id] })
+      qc.invalidateQueries({ queryKey: ['events'] })
+      qc.invalidateQueries({ queryKey: ['accounts'] })
+    },
+    onError: (e) => toast.error(apiError(e).errors?.amount?.[0] || apiError(e).message),
+  })
+
+  if (!fin) return null
+
+  const PAY_STATUS = {
+    UNPAID: { label: 'Не оплачено', tone: 'red' },
+    PARTIALLY_PAID: { label: 'Частичная оплата', tone: 'gold' },
+    PAID: { label: 'Оплачено', tone: 'green' },
+  }
+  const ps = PAY_STATUS[fin.payment_status] || PAY_STATUS.UNPAID
+
+  return (
+    <div className="space-y-4 rounded-xl border border-espresso/10 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] font-semibold uppercase tracking-wider text-walnut">Финансы мероприятия</p>
+        <div className="flex items-center gap-2">
+          <Badge tone={ps.tone}>{ps.label}</Badge>
+          <Button size="sm" variant="gold" onClick={() => setPayForm({ type: 'deposit', amount: fin.remaining || '', account_id: '', date: new Date().toISOString().slice(0, 10) })}>
+            Провести платеж
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          ['Получено', fin.received, 'text-profit'],
+          ['Возвращено', fin.refunded, 'text-loss'],
+          ['Остаток к оплате', fin.remaining, 'text-gold-dark'],
+          ['Прямые расходы', fin.direct_costs, 'text-loss'],
+          ['Прибыль события', fin.gross_profit, fin.gross_profit >= 0 ? 'text-profit' : 'text-loss'],
+        ].map(([label, value, cls]) => (
+          <div key={label} className="rounded-xl bg-cream px-3 py-2.5">
+            <p className="text-[11px] uppercase tracking-wider text-stone">{label}</p>
+            <p className={`tabular-nums mt-0.5 text-[15px] font-bold ${cls}`}><Money value={value} compact={false} /></p>
+          </div>
+        ))}
+      </div>
+
+      {fin.payments?.length > 0 && (
+        <div className="space-y-1">
+          {fin.payments.map((p) => (
+            <div key={p.id} className="flex justify-between text-[13px]">
+              <span className="text-walnut">
+                {p.type === 'deposit' ? 'Депозит' : p.type === 'final' ? 'Финальная оплата' : 'Возврат'} · {formatDate(p.date)} · {p.account?.name}
+              </span>
+              <Money value={p.type === 'refund' ? -p.amount : p.amount} compact={false} signed className="font-medium" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {payForm && (
+        <div className="space-y-3 rounded-xl bg-cream p-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Field label="Тип">
+              <Select value={payForm.type} onChange={(e) => setPayForm((v) => ({ ...v, type: e.target.value }))}>
+                <option value="deposit">Депозит</option>
+                <option value="final">Финальная оплата</option>
+                <option value="refund">Возврат</option>
+              </Select>
+            </Field>
+            <Field label="Сумма, ₸">
+              <Input type="number" min="0" value={payForm.amount} onChange={(e) => setPayForm((v) => ({ ...v, amount: e.target.value }))} />
+            </Field>
+            <Field label="Счет">
+              <Select value={payForm.account_id} onChange={(e) => setPayForm((v) => ({ ...v, account_id: e.target.value }))}>
+                <option value="">Выберите счет</option>
+                {(accounts || []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Дата">
+              <Input type="date" value={payForm.date} onChange={(e) => setPayForm((v) => ({ ...v, date: e.target.value }))} />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button size="sm" variant="outline" onClick={() => setPayForm(null)}>Отмена</Button>
+            <Button size="sm" variant="gold" loading={addPayment.isPending} onClick={() => addPayment.mutate()}>Провести</Button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

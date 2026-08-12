@@ -10,7 +10,8 @@ import {
   Pagination, LoadingState, EmptyState, ErrorState,
 } from '@/components/ui'
 import { formatDate, number } from '@/lib/format'
-import { UNITS } from '@/lib/utils'
+import { UNITS, cn } from '@/lib/utils'
+import { RequestsTab, ReceiptsTab, ReceiveGoodsModal } from './PurchasesExtra'
 
 export const PO_STATUS = {
   DRAFT: { label: 'Черновик', tone: 'neutral' },
@@ -22,6 +23,7 @@ export const PO_STATUS = {
 
 export default function Purchases() {
   const { can } = useAuth()
+  const [tab, setTab] = useState('orders')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
@@ -40,15 +42,40 @@ export default function Purchases() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-espresso">Закупки</h1>
-          <p className="mt-1 text-[13.5px] text-stone">Заказы поставщикам и приемка на склад</p>
+          <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-espresso">Закупки</h1>
+          <p className="mt-1 text-[13.5px] text-stone">Заявка → заказ → приемка → задолженность → оплата</p>
         </div>
-        {can('manage_inventory') && (
-          <Button variant="gold" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Новый заказ
-          </Button>
-        )}
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-lg border border-espresso/12 bg-white p-0.5">
+            {[
+              ['orders', 'Заказы'],
+              ['requests', 'Заявки'],
+              ['receipts', 'Приемки'],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                onClick={() => setTab(value)}
+                className={cn(
+                  'cursor-pointer rounded-md px-3.5 py-2 text-[13px] font-medium transition-colors',
+                  tab === value ? 'bg-espresso text-ivory' : 'text-stone hover:text-espresso'
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {can('manage_inventory') && tab === 'orders' && (
+            <Button variant="gold" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" /> Новый заказ
+            </Button>
+          )}
+        </div>
       </div>
+
+      {tab === 'requests' && <RequestsTab canManage={can('manage_inventory')} />}
+      {tab === 'receipts' && <ReceiptsTab />}
+      {tab !== 'orders' ? null : (
+      <>
 
       <Card>
         <div className="flex flex-wrap gap-3 px-6 pb-2 pt-5">
@@ -106,6 +133,8 @@ export default function Purchases() {
 
       {createOpen && <PurchaseModal onClose={() => setCreateOpen(false)} />}
       {detailId && <PurchaseDetail id={detailId} onClose={() => setDetailId(null)} canManage={can('manage_inventory')} />}
+      </>
+      )}
     </div>
   )
 }
@@ -249,7 +278,7 @@ export function PurchaseModal({ onClose }) {
 
 function PurchaseDetail({ id, onClose, canManage }) {
   const qc = useQueryClient()
-  const [confirmReceive, setConfirmReceive] = useState(false)
+  const [receiveOpen, setReceiveOpen] = useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: ['purchase', id],
@@ -332,7 +361,7 @@ function PurchaseDetail({ id, onClose, canManage }) {
                 </Button>
               )}
               {['ORDERED', 'PARTIALLY_RECEIVED'].includes(data.status) && (
-                <Button variant="gold" onClick={() => setConfirmReceive(true)}>
+                <Button variant="gold" onClick={() => setReceiveOpen(true)}>
                   <PackageCheck className="h-4 w-4" /> Принять на склад
                 </Button>
               )}
@@ -341,15 +370,7 @@ function PurchaseDetail({ id, onClose, canManage }) {
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirmReceive}
-        onOpenChange={setConfirmReceive}
-        title="Принять заказ на склад?"
-        description="Остатки будут увеличены, средние цены пересчитаны, создастся задолженность перед поставщиком. Операция необратима."
-        confirmLabel="Принять"
-        loading={changeStatus.isPending}
-        onConfirm={() => changeStatus.mutate('RECEIVED')}
-      />
+      {receiveOpen && data && <ReceiveGoodsModal order={data} onClose={() => setReceiveOpen(false)} />}
     </Dialog>
   )
 }
