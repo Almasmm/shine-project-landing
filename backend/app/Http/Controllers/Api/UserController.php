@@ -31,11 +31,8 @@ class UserController extends Controller
     public function roles(): JsonResponse
     {
         return response()->json(['data' => [
-            ['value' => 'OWNER', 'label' => 'Владелец', 'description' => 'Полный доступ ко всем данным компании.'],
-            ['value' => 'ADMIN', 'label' => 'Администратор', 'description' => 'Управление системой и всеми модулями.'],
-            ['value' => 'ACCOUNTANT', 'label' => 'Бухгалтер', 'description' => 'Финансы, отчеты, зарплаты по всей компании.'],
-            ['value' => 'RESTAURANT_MANAGER', 'label' => 'Менеджер ресторана', 'description' => 'Работа только с назначенными ресторанами.'],
-            ['value' => 'WAREHOUSE_MANAGER', 'label' => 'Заведующий складом', 'description' => 'Склад, закупки, поставщики, списания.'],
+            ['value' => 'OWNER', 'label' => 'Владелец', 'description' => 'Все рестораны сети, аналитика, утверждение отчетов, управление аккаунтами.'],
+            ['value' => 'ADMIN', 'label' => 'Администратор ресторана', 'description' => 'Только назначенные рестораны: брони, закупки, склад, расходы, официанты, отчеты.'],
         ]]);
     }
 

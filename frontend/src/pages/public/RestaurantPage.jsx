@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, Users, MapPin, Phone } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { money } from '@/lib/format'
+import { useI18n, LangSwitch } from '@/lib/i18n'
 import { Skeleton, ErrorState } from '@/components/ui'
 import Lightbox from '@/components/public/Lightbox'
 import {
@@ -26,17 +27,18 @@ const SECTIONS = [
 ]
 
 export default function RestaurantPage() {
+  const { t, locale } = useI18n()
   const { slug } = useParams()
   const [scrolled, setScrolled] = useState(false)
   const [lightbox, setLightbox] = useState(null)
-  const [category, setCategory] = useState('all')
+  const [menuIdx, setMenuIdx] = useState(0)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.scrollTo(0, 0)
-    setCategory('all')
+    setMenuIdx(0)
     return () => window.removeEventListener('scroll', onScroll)
   }, [slug])
 
@@ -55,12 +57,12 @@ export default function RestaurantPage() {
 
   useEffect(() => {
     if (!r) return
-    document.title = `${r.name} — ${r.concept} · Maison Group`
+    document.title = `${r.name} — ${r.concept} · Toi Group`
     const meta = document.querySelector('meta[name="description"]')
     const original = meta?.getAttribute('content')
     meta?.setAttribute(
       'content',
-      `${r.name} — ${r.short_description} ${r.address}. Два зала для частных мероприятий, банкетное меню под ваш формат.`
+      `${r.name} — ${r.short_description} ${r.address}`
     )
     return () => {
       if (meta && original) meta.setAttribute('content', original)
@@ -69,15 +71,9 @@ export default function RestaurantPage() {
 
   const goTo = (hash) => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
 
-  const menuGroups = r?.menu || []
-  // Default to the first category once the menu arrives.
-  useEffect(() => {
-    if (menuGroups.length && !menuGroups.some((g) => g.category === category)) {
-      setCategory(menuGroups[0].category)
-    }
-  }, [menuGroups, category])
-
-  const activeGroup = menuGroups.find((g) => g.category === category) || menuGroups[0]
+  // Банкетные пакеты: цена за место и состав дастархана по категориям.
+  const banquetMenus = r?.banquet_menus || []
+  const activeMenu = banquetMenus[menuIdx] || banquetMenus[0]
 
   if (isError) {
     return (
@@ -101,7 +97,7 @@ export default function RestaurantPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 lg:px-10">
           <Link to="/" className="flex items-center gap-3 text-white transition-opacity hover:opacity-80">
             <ArrowLeft className="h-4 w-4" />
-            <span className="font-serif text-[19px] uppercase" style={{ letterSpacing: '4px' }}>Maison</span>
+            <span className="font-serif text-[19px] uppercase" style={{ letterSpacing: '4px' }}>Toi Group</span>
           </Link>
 
           {/* Jump between the sections of this restaurant */}
@@ -112,18 +108,21 @@ export default function RestaurantPage() {
                 onClick={() => goTo(hash)}
                 className="cursor-pointer text-[12px] font-medium uppercase tracking-[0.14em] text-white/70 transition-colors hover:text-white"
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </nav>
           {/* Hidden on small screens — the sticky bottom bar covers mobile. */}
-          <Link
-            to={r ? `/?restaurant=${r.id}#booking` : '/#booking'}
-            className="hidden border px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F] md:block"
-            style={{ borderColor: GOLD, color: GOLD }}
-          >
-            Забронировать событие
-          </Link>
+          <div className="flex items-center gap-4">
+            <LangSwitch dark />
+            <Link
+              to={r ? `/?restaurant=${r.id}#booking` : '/#booking'}
+              className="hidden border px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F] md:block"
+              style={{ borderColor: GOLD, color: GOLD }}
+            >
+              {t('Забронировать событие')}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -148,8 +147,8 @@ export default function RestaurantPage() {
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-[12px] uppercase tracking-[0.16em] text-white/60">
                 <span>{r.district}</span>
-                <span>до {r.capacity} гостей</span>
-                <span>чек от {money(r.average_check, { compact: true })}</span>
+                <span>{t('до {n} гостей', { n: r.capacity })}</span>
+                <span>{t('от {price} за место', { price: money(r.average_check, { compact: true }) })}</span>
               </div>
             </div>
             <ChevronDown className="absolute bottom-8 left-1/2 z-10 h-7 w-7 -translate-x-1/2 animate-bounce text-white/60 motion-reduce:animate-none" />
@@ -164,97 +163,95 @@ export default function RestaurantPage() {
               </div>
               {r.chef_name && (
                 <p className="mt-8 font-serif text-[17px] italic" style={{ color: GOLD }}>
-                  — {r.chef_name}, шеф-повар
+                  — {r.chef_name}, {t('шеф-повар')}
                 </p>
               )}
               <GoldLine className="mt-8" />
             </div>
           </section>
 
-          {/* MENU — real menu with dish photography */}
+          {/* MENU — банкетные пакеты: цена за место и состав дастархана */}
           <section id="menu" className="py-24" style={{ background: LINEN }}>
             <div className="mx-auto max-w-6xl px-5">
               <div className="text-center">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>Кухня {r.name}</p>
-                <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">Меню</h2>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>{t('Дастархан')} {r.name}</p>
+                <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">{t('Банкетные меню')}</h2>
                 <GoldLine className="mt-7" />
               </div>
 
-              {menuGroups.length ? (
-                <div className="mt-14 grid gap-10 lg:grid-cols-[210px_1fr] lg:gap-16">
-                  {/* Categories — sticky sidebar on desktop, chips on mobile */}
-                  <aside className="lg:sticky lg:top-28 lg:self-start">
-                    <p className="mb-4 hidden text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#1a1917]/40 lg:block">
-                      Категории
-                    </p>
-                    <div className="flex flex-wrap gap-2 lg:flex-col lg:gap-0">
-                      {menuGroups.map((g) => {
-                        const active = g.category === activeGroup?.category
+              {banquetMenus.length ? (
+                <>
+                  {/* Переключатель пакетов */}
+                  {banquetMenus.length > 1 && (
+                    <div className="mt-12 flex flex-wrap justify-center gap-2">
+                      {banquetMenus.map((m, i) => {
+                        const active = i === menuIdx
                         return (
                           <button
-                            key={g.category}
-                            onClick={() => setCategory(g.category)}
+                            key={m.id}
+                            onClick={() => setMenuIdx(i)}
                             className={cn(
-                              'cursor-pointer border px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-all',
-                              'lg:w-full lg:border-0 lg:border-l-2 lg:py-3 lg:pl-4 lg:pr-2 lg:text-left',
+                              'cursor-pointer border px-5 py-3 text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-all',
                               active
-                                ? 'border-[#C9A84C] bg-[#C9A84C] text-[#0F0F0F] lg:bg-transparent lg:text-[#8a6d33]'
-                                : 'border-[#1a191722] text-[#1a1917aa] hover:border-[#C9A84C60] lg:border-[#1a191718] lg:hover:text-[#1a1917]'
+                                ? 'border-[#C9A84C] bg-[#C9A84C] text-[#0F0F0F]'
+                                : 'border-[#1a191722] text-[#1a1917aa] hover:border-[#C9A84C60]'
                             )}
                           >
-                            <span className="flex items-center justify-between gap-3">
-                              {g.category}
-                              <span className={cn('text-[10.5px]', active ? 'text-[#0F0F0F99] lg:text-[#8a6d3399]' : 'text-[#1a191755]')}>
-                                {g.items.length}
-                              </span>
-                            </span>
+                            {m.name} · {money(m.price_per_seat, { compact: true })}{t('/место')}
                           </button>
                         )
                       })}
                     </div>
-                  </aside>
+                  )}
 
-                  {/* Dishes of the selected category */}
-                  <div>
-                    <div className="grid gap-8 sm:grid-cols-2 xl:grid-cols-3">
-                      {(activeGroup?.items || []).map((dish) => (
-                        <div key={dish.id} className="group bg-white" style={{ boxShadow: '0 0 0 1px #C9A84C30' }}>
-                          {dish.image && (
-                            <div className="overflow-hidden">
-                              <img
-                                src={dish.image}
-                                alt={dish.name}
-                                loading="lazy"
-                                className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
-                              />
-                            </div>
+                  {activeMenu && (
+                    <div className="mx-auto mt-10 max-w-4xl bg-white p-8 sm:p-10" style={{ boxShadow: '0 0 0 1px #C9A84C30' }}>
+                      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b pb-6" style={{ borderColor: '#C9A84C30' }}>
+                        <div>
+                          <h3 className="font-serif text-[26px]">{activeMenu.name}</h3>
+                          {activeMenu.description && (
+                            <p className="mt-1 text-[13px] font-light text-[#1a1917]/60">{activeMenu.description}</p>
                           )}
-                          <div className="p-5">
-                            <div className="flex items-baseline justify-between gap-4">
-                              <h3 className="font-serif text-[19px] leading-snug">{dish.name}</h3>
-                              <p className="whitespace-nowrap text-[13.5px] font-medium" style={{ color: '#8a6d33' }}>
-                                {money(dish.price, { compact: false })}
-                              </p>
-                            </div>
-                            {dish.description && (
-                              <p className="mt-2 text-[12.5px] font-light leading-relaxed text-[#1a1917]/60">
-                                {dish.description}
-                              </p>
-                            )}
-                          </div>
                         </div>
-                      ))}
+                        <p className="font-serif text-[24px]" style={{ color: '#8a6d33' }}>
+                          {money(activeMenu.price_per_seat, { compact: false })} <span className="text-[13px] text-[#1a1917]/55">{t('за место')}</span>
+                        </p>
+                      </div>
+
+                      <div className="mt-8 grid gap-x-12 gap-y-7 sm:grid-cols-2">
+                        {(activeMenu.categories || []).map((group) => (
+                          <div key={group.category}>
+                            <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em]" style={{ color: GOLD }}>
+                              {group.category}
+                            </p>
+                            <ul className="mt-3 space-y-1.5">
+                              {group.items.map((item, i) => (
+                                <li key={i} className="flex items-baseline justify-between gap-3 text-[14px] font-light leading-relaxed">
+                                  <span>{item.name}</span>
+                                  {item.provided_by === 'client' && (
+                                    <span className="whitespace-nowrap text-[10.5px] uppercase tracking-wider text-[#1a1917]/45">{t('от заказчика')}</span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+
+                      <p className="mt-8 border-t pt-5 text-center text-[12px] font-light text-[#1a1917]/55" style={{ borderColor: '#C9A84C30' }}>
+                        {t('Оплата за заявленные места. Обычный стол сервируется двумя тарелками каждого блюда, подиум — одной.')}
+                      </p>
                     </div>
-                  </div>
-                </div>
+                  )}
+                </>
               ) : (
                 <p className="mt-14 text-center text-[14px] text-[#1a1917]/60">
-                  Меню сезона обновляется — уточните у менеджера.
+                  {t('Меню сезона обновляется — уточните у администратора.')}
                 </p>
               )}
 
               <p className="mt-12 text-center text-[12.5px] font-light text-[#1a1917]/55">
-                Банкетные сеты и дегустационные меню — по запросу под ваше событие
+                {t('Состав дастархана адаптируем под ваше событие — обсудите с администратором')}
               </p>
             </div>
           </section>
@@ -262,8 +259,8 @@ export default function RestaurantPage() {
           {/* HALLS */}
           <section id="halls" className="py-24" style={{ background: CREAM }}>
             <div className="mx-auto max-w-6xl px-5 text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>Пространства</p>
-              <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">Два зала {r.name}</h2>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>{t('Пространства')}</p>
+              <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">{t('Залы')} {r.name}</h2>
               <GoldLine className="mt-7" />
               <div className="mt-14 grid gap-8 md:grid-cols-2">
                 {(r.event_spaces || []).map((space) => (
@@ -281,7 +278,7 @@ export default function RestaurantPage() {
                         <h3 className="font-serif text-[24px] font-medium">{space.name}</h3>
                         <p className="flex items-center gap-1.5 whitespace-nowrap text-[12px] uppercase tracking-[0.1em] text-[#1a1917]/50">
                           <Users className="h-3.5 w-3.5" style={{ color: GOLD }} />
-                          {space.minimum_guests}–{space.capacity} гостей
+                          {t('{min}–{max} гостей', { min: space.minimum_guests, max: space.capacity })}
                         </p>
                       </div>
                       {space.description && (
@@ -292,7 +289,7 @@ export default function RestaurantPage() {
                         className="mt-5 inline-block border-b pb-1 text-[12px] font-semibold uppercase tracking-[0.16em] transition-opacity hover:opacity-70"
                         style={{ borderColor: GOLD, color: '#8a6d33' }}
                       >
-                        Забронировать этот зал
+                        {t('Забронировать этот зал')}
                       </Link>
                     </div>
                   </div>
@@ -306,8 +303,8 @@ export default function RestaurantPage() {
             <section id="gallery" className="py-24" style={{ background: DARK }}>
               <div className="mx-auto max-w-7xl px-5 lg:px-8">
                 <div className="text-center">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>Атмосфера</p>
-                  <h2 className="mt-4 font-serif text-4xl font-medium text-[#F5F0E8] lg:text-5xl">{r.name} в деталях</h2>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>{t('Атмосфера')}</p>
+                  <h2 className="mt-4 font-serif text-4xl font-medium text-[#F5F0E8] lg:text-5xl">{r.name} — {t('в деталях')}</h2>
                   <GoldLine className="mt-7" />
                 </div>
                 <div className="mt-14 grid grid-cols-2 gap-3 md:grid-cols-4 md:grid-rows-2 md:gap-4">
@@ -323,7 +320,7 @@ export default function RestaurantPage() {
                     >
                       <img
                         src={src}
-                        alt={`${r.name} — фото ${i + 1}`}
+                        alt={`${r.name} — ${i + 1}`}
                         loading="lazy"
                         className={cn(
                           'h-full w-full object-cover transition-transform duration-1000 group-hover:scale-[1.05]',
@@ -346,9 +343,9 @@ export default function RestaurantPage() {
               <div className="mx-auto max-w-6xl px-5">
                 <div className="text-center">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>
-                    Другие рестораны группы
+                    {t('Другие рестораны сети')}
                   </p>
-                  <h2 className="mt-4 font-serif text-4xl font-medium">Продолжить знакомство</h2>
+                  <h2 className="mt-4 font-serif text-4xl font-medium">{t('Продолжить знакомство')}</h2>
                   <GoldLine className="mt-7" />
                 </div>
                 <div className="mt-12 grid gap-8 md:grid-cols-2">
@@ -374,7 +371,7 @@ export default function RestaurantPage() {
                           className="mt-4 inline-block self-start border-b pb-1 text-[11.5px] font-semibold uppercase tracking-[0.16em] transition-opacity group-hover:opacity-70"
                           style={{ borderColor: GOLD, color: GOLD_DEEP }}
                         >
-                          Смотреть меню
+                          {t('Смотреть меню')}
                         </span>
                       </div>
                     </Link>
@@ -387,7 +384,7 @@ export default function RestaurantPage() {
           {/* CTA + CONTACTS */}
           <section id="contacts" className="py-24 text-center" style={{ background: CREAM }}>
             <div className="mx-auto max-w-xl px-6">
-              <h2 className="font-serif text-4xl font-medium">Провести событие в {r.name}</h2>
+              <h2 className="font-serif text-4xl font-medium">{t('Провести событие в')} {r.name}</h2>
               <GoldLine className="mt-7" />
               <div className="mt-8 flex flex-col items-center gap-2 text-[13.5px] font-light text-[#1a1917]/70">
                 <p className="flex items-center gap-2"><MapPin className="h-4 w-4" style={{ color: GOLD }} /> {r.address}</p>
@@ -404,19 +401,19 @@ export default function RestaurantPage() {
                   className="px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
                   style={{ background: GOLD }}
                 >
-                  Забронировать событие
+                  {t('Забронировать событие')}
                 </Link>
                 <a
                   href={CONTACTS.phoneHref}
                   className="border px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
                   style={{ borderColor: GOLD, color: GOLD_DEEP }}
                 >
-                  Позвонить
+                  {t('Позвонить')}
                 </a>
               </div>
               <p className="mt-6">
                 <Link to="/" className="text-[12px] uppercase tracking-[0.14em] text-[#1a1917]/50 transition-colors hover:text-[#1a1917]">
-                  ← Вернуться на главную
+                  ← {t('Вернуться на главную')}
                 </Link>
               </p>
             </div>
@@ -438,7 +435,7 @@ export default function RestaurantPage() {
             className="block w-full cursor-pointer py-4 text-center text-[13px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F]"
             style={{ background: GOLD, boxShadow: '0 8px 30px rgba(0,0,0,0.35)' }}
           >
-            Забронировать событие
+            {t('Забронировать событие')}
           </Link>
         </div>
       )}

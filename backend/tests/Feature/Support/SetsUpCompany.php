@@ -35,11 +35,11 @@ trait SetsUpCompany
 
     protected User $owner;
 
-    protected User $accountant;
-
+    /** Администратор своего ресторана (скоуп только на $restaurant). */
     protected User $manager;
 
-    protected User $warehouseManager;
+    /** Администратор другого ресторана — для проверок изоляции. */
+    protected User $otherManager;
 
     protected function setUpCompany(): void
     {
@@ -126,29 +126,22 @@ trait SetsUpCompany
             'role' => 'OWNER',
         ]);
 
-        $this->accountant = User::create([
-            'company_id' => $this->company->id,
-            'name' => 'Accountant',
-            'email' => 'acc@test.kz',
-            'password' => 'password',
-            'role' => 'ACCOUNTANT',
-        ]);
-
         $this->manager = User::create([
             'company_id' => $this->company->id,
             'name' => 'Manager',
             'email' => 'mgr@test.kz',
             'password' => 'password',
-            'role' => 'RESTAURANT_MANAGER',
+            'role' => 'ADMIN',
         ]);
         $this->manager->restaurants()->sync([$this->restaurant->id]);
 
-        $this->warehouseManager = User::create([
+        $this->otherManager = User::create([
             'company_id' => $this->company->id,
-            'name' => 'Warehouse',
-            'email' => 'wh@test.kz',
+            'name' => 'Other Manager',
+            'email' => 'mgr2@test.kz',
             'password' => 'password',
-            'role' => 'WAREHOUSE_MANAGER',
+            'role' => 'ADMIN',
         ]);
+        $this->otherManager->restaurants()->sync([$this->otherRestaurant->id]);
     }
 }

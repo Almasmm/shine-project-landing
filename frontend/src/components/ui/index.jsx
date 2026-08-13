@@ -1,7 +1,19 @@
-import { forwardRef, useEffect } from 'react'
+import { Children, forwardRef, useEffect } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X, Loader2, Inbox, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { tr } from '@/lib/i18n'
+
+/*
+ * Перевод на уровне ui-kit (§8): текстовые пропсы и строковые дети
+ * прогоняются через tr() — русская строка остается ключом словаря,
+ * динамика (JSX, шаблонные строки вне словаря) проходит без изменений.
+ */
+const T = (v) => (typeof v === 'string' ? tr(v) : v)
+const trChildren = (children) =>
+  Children.map(children, (c) =>
+    typeof c === 'string' && c.trim() ? c.replace(c.trim(), tr(c.trim())) : c
+  )
 
 /* ---------------------------------------------------------------- Button ---
  * Primary = graphite. Accent (gold) reserved for the single main action.
@@ -38,7 +50,7 @@ export const Button = forwardRef(function Button(
       {...props}
     >
       {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-      {children}
+      {trChildren(children)}
     </button>
   )
 })
@@ -67,7 +79,7 @@ export function Segmented({ value, onChange, options, className, size = 'md' }) 
               active ? 'bg-gold text-[#0F0F0F]' : 'text-stone hover:bg-cream hover:text-espresso'
             )}
           >
-            {label}
+            {T(label)}
           </button>
         )
       })}
@@ -93,8 +105,8 @@ export function CardHeader({ title, subtitle, action, className }) {
   return (
     <div className={cn('flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-1', className)}>
       <div>
-        <h3 className="font-serif text-[19px] font-medium text-espresso">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-[12.5px] text-stone">{subtitle}</p>}
+        <h3 className="font-serif text-[19px] font-medium text-espresso">{T(title)}</h3>
+        {subtitle && <p className="mt-0.5 text-[12.5px] text-stone">{T(subtitle)}</p>}
       </div>
       {action}
     </div>
@@ -102,10 +114,11 @@ export function CardHeader({ title, subtitle, action, className }) {
 }
 
 /* ---------------------------------------------------------------- Inputs --- */
-export const Input = forwardRef(function Input({ className, error, ...props }, ref) {
+export const Input = forwardRef(function Input({ className, error, placeholder, ...props }, ref) {
   return (
     <input
       ref={ref}
+      placeholder={T(placeholder)}
       className={cn(
         'h-9 w-full rounded-lg border bg-white px-3 text-[13.5px] text-espresso placeholder:text-mist transition-colors',
         'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/15',
@@ -117,10 +130,11 @@ export const Input = forwardRef(function Input({ className, error, ...props }, r
   )
 })
 
-export const Textarea = forwardRef(function Textarea({ className, error, ...props }, ref) {
+export const Textarea = forwardRef(function Textarea({ className, error, placeholder, ...props }, ref) {
   return (
     <textarea
       ref={ref}
+      placeholder={T(placeholder)}
       className={cn(
         'w-full rounded-lg border bg-white px-3 py-2 text-[13.5px] text-espresso placeholder:text-mist transition-colors',
         'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/15',
@@ -151,17 +165,18 @@ export const Select = forwardRef(function Select({ className, error, children, .
   )
 })
 
-export function Field({ label, error, required, children, className }) {
+export function Field({ label, error, hint, required, children, className }) {
   return (
     <div className={cn('space-y-1.5', className)}>
       {label && (
         <label className="block text-[12.5px] font-medium text-walnut">
-          {label}
+          {T(label)}
           {required && <span className="ml-0.5 text-gold">*</span>}
         </label>
       )}
       {children}
       {error && <p className="text-[12px] text-loss">{error}</p>}
+      {!error && hint && <p className="text-[11.5px] text-mist">{T(hint)}</p>}
     </div>
   )
 }
@@ -186,7 +201,7 @@ export function Badge({ tone = 'neutral', className, children }) {
         className
       )}
     >
-      {children}
+      {trChildren(children)}
     </span>
   )
 }
@@ -206,11 +221,11 @@ export function Dialog({ open, onOpenChange, title, description, children, wide 
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
               <DialogPrimitive.Title className="font-serif text-[24px] font-medium text-espresso">
-                {title}
+                {T(title)}
               </DialogPrimitive.Title>
               {description && (
                 <DialogPrimitive.Description className="mt-1 text-[13px] text-stone">
-                  {description}
+                  {T(description)}
                 </DialogPrimitive.Description>
               )}
             </div>
@@ -262,8 +277,8 @@ export function EmptyState({ title = 'Пока пусто', description, action,
         <Icon className="h-4.5 w-4.5 text-gold-dark" />
       </div>
       <div>
-        <p className="font-serif text-[19px] font-medium text-espresso">{title}</p>
-        {description && <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-stone">{description}</p>}
+        <p className="font-serif text-[19px] font-medium text-espresso">{T(title)}</p>
+        {description && <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-stone">{T(description)}</p>}
       </div>
       {action}
     </div>
@@ -276,7 +291,7 @@ export function ErrorState({ message = 'Не удалось загрузить �
       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-loss-soft">
         <AlertTriangle className="h-4.5 w-4.5 text-loss" />
       </div>
-      <p className="text-[13.5px] text-espresso">{message}</p>
+      <p className="text-[13.5px] text-espresso">{T(message)}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           Повторить
@@ -295,7 +310,7 @@ export function Pagination({ meta, onPage }) {
   return (
     <div className="flex items-center justify-between border-t border-espresso/6 px-5 py-3">
       <p className="tabular-nums text-[12.5px] text-stone">
-        {from}–{to} из {total}
+        {from}–{to} {tr('из')} {total}
       </p>
       <div className="flex gap-1.5">
         <Button variant="outline" size="sm" disabled={current_page <= 1} onClick={() => onPage(current_page - 1)}>
@@ -329,7 +344,7 @@ export function Th({ className, children, ...props }) {
       )}
       {...props}
     >
-      {children}
+      {trChildren(children)}
     </th>
   )
 }

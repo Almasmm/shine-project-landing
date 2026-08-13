@@ -401,7 +401,7 @@ class ReportService
             ->value('v');
 
         $upcomingEvents = EventBooking::where('restaurant_id', $restaurantId)
-            ->whereIn('status', ['NEW', 'CONTACTED', 'NEGOTIATION', 'CONFIRMED'])
+            ->whereIn('status', ['NEW', 'CONTACTED', 'VISITED', 'AGREED', 'CONFIRMED'])
             ->where('date', '>=', now()->toDateString())
             ->orderBy('date')->limit(5)
             ->with(['customer:id,name', 'eventSpace:id,name'])

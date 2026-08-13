@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Pencil, Trash2, CheckCircle2, HandCoins, XCircle } from 'lucide-react'
@@ -263,7 +264,7 @@ function TransactionModal({ type, modal, onClose, categories, accounts, restaura
   const tx = modal.tx
 
   const [form, setForm] = useState({
-    date: tx?.date?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+    date: tx?.date?.slice(0, 10) || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
     amount: tx?.amount || '',
     category_id: tx?.category?.id || tx?.category_id || '',
     account_id: tx?.account?.id || tx?.account_id || accounts[0]?.id || '',
@@ -336,7 +337,7 @@ function TransactionModal({ type, modal, onClose, categories, accounts, restaura
           </Field>
           <Field label="Способ оплаты">
             <Select value={form.payment_method} onChange={(e) => set({ payment_method: e.target.value })}>
-              {Object.entries(PAYMENT_METHODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {Object.entries(PAYMENT_METHODS).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
             </Select>
           </Field>
         </div>

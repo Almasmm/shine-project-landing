@@ -1,0 +1,364 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Company;
+use App\Models\EventBooking;
+use App\Models\InventoryMovement;
+use App\Models\InventoryProduct;
+use App\Models\Transaction;
+use App\Models\Warehouse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Деньги банкета (§5.5, §5.6, §5.9):
+ *
+ * - Плановая себестоимость: порции = столы × тарелок_на_стол (+ подиум × 1),
+ *   нормы техкарт × текущая средневзвешенная цена. Считается ДО события.
+ * - Фактическая: выдачи со склада на банкет по средней цене на момент выдачи
+ *   минус возвраты остатков. Каждый банкет получает свою честную цифру,
+ *   «общего котла» нет.
+ * - Аллокация фиксированных затрат: норматив в течение месяца, пересчет
+ *   при закрытии месяца; метод настраивается (§5.9).
+ */
+class BanquetCostService
+{
+    public function __construct(private readonly InventoryService $inventory)
+    {
+    }
+
+    /* ------------------------------------------------- Плановая себестоимость */
+
+    /**
+     * @return array{lines: array, total: float, tables: int, servings_base: int}
+     */
+    public function plannedCost(EventBooking $booking): array
+    {
+        $booking->loadMissing(['restaurant', 'menuVersion.items.menuItem.recipeItems.product']);
+
+        if (! $booking->menuVersion) {
+            return ['lines' => [], 'total' => 0.0, 'tables' => $booking->tablesCount(), 'servings_base' => 0];
+        }
+
+        $tables = $booking->tablesCount();
+        $hasPodium = (int) $booking->podium_seats > 0;
+
+        $lines = [];
+        $total = '0';
+
+        foreach ($booking->menuVersion->items as $item) {
+            // Что приносит клиент — не входит в себестоимость ресторана (§5.7).
+            if ($item->provided_by === 'client') {
+                continue;
+            }
+
+            $dish = $item->menuItem;
+            if (! $dish) {
+                continue;
+            }
+
+            $servings = $tables * (int) $item->plates_per_table
+                + ($hasPodium ? (int) $item->podium_plates : 0);
+
+            $unitCost = '0';
+            $ingredients = [];
+            foreach ($dish->recipeItems as $ri) {
+                $price = (string) ($ri->product?->avg_price ?? 0);
+                $qty = (string) $ri->quantity;
+                $unitCost = bcadd($unitCost, bcmul($qty, $price, 4), 4);
+                $ingredients[] = [
+                    'product_id' => $ri->product_id,
+                    'name' => $ri->product?->name,
+                    'unit' => $ri->product?->unit,
+                    'qty_per_serving' => (float) $ri->quantity,
+                    'qty_total' => round((float) $ri->quantity * $servings, 3),
+                    'avg_price' => (float) $price,
+                ];
+            }
+
+            $lineTotal = bcmul($unitCost, (string) $servings, 2);
+            $total = bcadd($total, $lineTotal, 2);
+
+            $lines[] = [
+                'menu_item_id' => $dish->id,
+                'name' => $dish->name,
+                'servings' => $servings,
+                'unit_cost' => (float) $unitCost,
+                'total_cost' => (float) $lineTotal,
+                'ingredients' => $ingredients,
+            ];
+        }
+
+        return [
+            'lines' => $lines,
+            'total' => (float) $total,
+            'tables' => $tables,
+            'servings_base' => $tables * 2 + ($hasPodium ? 1 : 0),
+        ];
+    }
+
+    /**
+     * Сводная потребность в продуктах по плану банкета: product_id => qty.
+     */
+    public function plannedDemand(EventBooking $booking): array
+    {
+        $demand = [];
+        foreach ($this->plannedCost($booking)['lines'] as $line) {
+            foreach ($line['ingredients'] as $ing) {
+                $demand[$ing['product_id']] = round(($demand[$ing['product_id']] ?? 0) + $ing['qty_total'], 3);
+            }
+        }
+
+        return $demand;
+    }
+
+    /* --------------------------------------------- Выдача и возврат на банкет */
+
+    /**
+     * Выдать продукты со склада на банкет по средневзвешенной цене на момент
+     * выдачи (§5.6.4). Снапшот цены остается в движении навсегда.
+     *
+     * @param  array  $items  [['product_id' => 1, 'quantity' => 12.5], ...]
+     */
+    public function issueToBanquet(EventBooking $booking, int $warehouseId, array $items, ?int $userId = null): array
+    {
+        $warehouse = Warehouse::where('company_id', $booking->company_id)->findOrFail($warehouseId);
+
+        return DB::transaction(function () use ($booking, $warehouse, $items, $userId) {
+            $movements = [];
+            foreach ($items as $row) {
+                $product = InventoryProduct::lockForUpdate()->findOrFail($row['product_id']);
+                $qty = (float) $row['quantity'];
+                if ($qty <= 0) {
+                    continue;
+                }
+
+                $movements[] = $this->inventory->applyMovement(
+                    companyId: $booking->company_id,
+                    warehouseId: $warehouse->id,
+                    productId: $product->id,
+                    type: 'ISSUE',
+                    quantity: -$qty,
+                    unitCost: (float) $product->avg_price,
+                    referenceType: EventBooking::class,
+                    referenceId: $booking->id,
+                    note: "Выдача на банкет {$booking->public_id}",
+                    userId: $userId,
+                );
+            }
+
+            \App\Models\AuditLog::write('banquet_issue', EventBooking::class, $booking->id, null, [
+                'warehouse_id' => $warehouse->id,
+                'lines' => count($movements),
+                'total' => round(array_sum(array_map(fn ($m) => (float) $m->total_cost, $movements)), 2),
+            ]);
+
+            return $movements;
+        });
+    }
+
+    /**
+     * Вернуть остатки после банкета на склад (§5.6.5): их съест следующий
+     * банкет. Возврат уменьшает себестоимость этого банкета.
+     */
+    public function returnFromBanquet(EventBooking $booking, int $warehouseId, array $items, ?int $userId = null): array
+    {
+        $warehouse = Warehouse::where('company_id', $booking->company_id)->findOrFail($warehouseId);
+
+        return DB::transaction(function () use ($booking, $warehouse, $items, $userId) {
+            $issued = $this->issuedByProduct($booking);
+            $movements = [];
+
+            foreach ($items as $row) {
+                $product = InventoryProduct::lockForUpdate()->findOrFail($row['product_id']);
+                $qty = (float) $row['quantity'];
+                if ($qty <= 0) {
+                    continue;
+                }
+
+                $issuedRow = $issued[$product->id] ?? null;
+                $available = ($issuedRow['qty'] ?? 0) - ($issuedRow['returned'] ?? 0);
+                if ($qty > $available + 0.001) {
+                    throw ValidationException::withMessages([
+                        'items' => "По «{$product->name}» на банкет выдано {$available} — вернуть больше нельзя.",
+                    ]);
+                }
+
+                // Возврат по цене выдачи: себестоимость банкета честно уменьшается.
+                $unitCost = $issuedRow['unit_cost'] ?? (float) $product->avg_price;
+
+                $movements[] = $this->inventory->applyMovement(
+                    companyId: $booking->company_id,
+                    warehouseId: $warehouse->id,
+                    productId: $product->id,
+                    type: 'RETURN',
+                    quantity: $qty,
+                    unitCost: $unitCost,
+                    referenceType: EventBooking::class,
+                    referenceId: $booking->id,
+                    note: "Возврат остатков с банкета {$booking->public_id}",
+                    userId: $userId,
+                );
+            }
+
+            \App\Models\AuditLog::write('banquet_return', EventBooking::class, $booking->id, null, [
+                'warehouse_id' => $warehouse->id, 'lines' => count($movements),
+            ]);
+
+            return $movements;
+        });
+    }
+
+    /** Фактическая себестоимость: Σ выдач − Σ возвратов. */
+    public function actualCogs(EventBooking $booking): float
+    {
+        $issued = (float) InventoryMovement::where('reference_type', EventBooking::class)
+            ->where('reference_id', $booking->id)->where('type', 'ISSUE')->sum('total_cost');
+        $returned = (float) InventoryMovement::where('reference_type', EventBooking::class)
+            ->where('reference_id', $booking->id)->where('type', 'RETURN')->sum('total_cost');
+
+        return round($issued - $returned, 2);
+    }
+
+    /** Выдано по продуктам: product_id => [qty, returned, unit_cost последней выдачи]. */
+    public function issuedByProduct(EventBooking $booking): array
+    {
+        $rows = InventoryMovement::where('reference_type', EventBooking::class)
+            ->where('reference_id', $booking->id)
+            ->whereIn('type', ['ISSUE', 'RETURN'])
+            ->orderBy('id')
+            ->get();
+
+        $result = [];
+        foreach ($rows as $m) {
+            $r = &$result[$m->product_id];
+            $r ??= ['qty' => 0.0, 'returned' => 0.0, 'unit_cost' => 0.0];
+            if ($m->type === 'ISSUE') {
+                $r['qty'] = round($r['qty'] + abs((float) $m->quantity), 3);
+                $r['unit_cost'] = (float) $m->unit_cost;
+            } else {
+                $r['returned'] = round($r['returned'] + (float) $m->quantity, 3);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Предложенный лист закупки (§5.6.1): суммарная плановая потребность
+     * подтвержденных банкетов периода минус остаток склада. Используется
+     * экраном закупок и CSV-выгрузкой.
+     *
+     * @return array{bookings: \Illuminate\Support\Collection, rows: \Illuminate\Support\Collection, totals: array}
+     */
+    public function purchaseList(int $companyId, Warehouse $warehouse, string $dateFrom, string $dateTo): array
+    {
+        $bookings = EventBooking::with('restaurant')
+            ->where('company_id', $companyId)
+            ->when($warehouse->restaurant_id, fn ($q) => $q->where('restaurant_id', $warehouse->restaurant_id))
+            ->where('status', 'CONFIRMED')
+            ->whereNotNull('banquet_menu_version_id')
+            ->whereBetween('date', [$dateFrom, $dateTo])
+            ->get();
+
+        $demand = [];
+        foreach ($bookings as $booking) {
+            foreach ($this->plannedDemand($booking) as $productId => $qty) {
+                $demand[$productId] = round(($demand[$productId] ?? 0) + $qty, 3);
+            }
+        }
+
+        $stocks = \App\Models\InventoryStock::where('warehouse_id', $warehouse->id)
+            ->whereIn('product_id', array_keys($demand))
+            ->pluck('quantity', 'product_id');
+
+        $products = InventoryProduct::whereIn('id', array_keys($demand))
+            ->get(['id', 'name', 'sku', 'unit', 'avg_price', 'preferred_supplier_id', 'package_name', 'units_per_package'])
+            ->keyBy('id');
+
+        $rows = collect($demand)->map(function ($qty, $productId) use ($stocks, $products) {
+            $p = $products[$productId] ?? null;
+            if (! $p) {
+                return null;
+            }
+            $stock = (float) ($stocks[$productId] ?? 0);
+            $shortfall = round(max($qty - $stock, 0), 3);
+
+            return [
+                'product_id' => (int) $productId,
+                'name' => $p->name,
+                'sku' => $p->sku,
+                'unit' => $p->unit,
+                'package_name' => $p->package_name,
+                'units_per_package' => $p->units_per_package ? (float) $p->units_per_package : null,
+                'demand' => $qty,
+                'stock' => $stock,
+                'shortfall' => $shortfall,
+                'avg_price' => (float) $p->avg_price,
+                'estimated_cost' => round($shortfall * (float) $p->avg_price, 2),
+                'preferred_supplier_id' => $p->preferred_supplier_id,
+            ];
+        })->filter()->sortByDesc('estimated_cost')->values();
+
+        return [
+            'bookings' => $bookings,
+            'rows' => $rows,
+            'totals' => [
+                'positions' => $rows->count(),
+                'to_buy' => $rows->where('shortfall', '>', 0)->count(),
+                'estimated_cost' => round($rows->sum('estimated_cost'), 2),
+            ],
+        ];
+    }
+
+    /* -------------------------------------------- Аллокация фиксированных (§5.9) */
+
+    /**
+     * Доля фиксированных затрат месяца, приходящаяся на банкет.
+     * Метод настраивается: per_banquet (поровну) | revenue_share (по выручке).
+     */
+    public function allocatedFixed(EventBooking $booking): float
+    {
+        $company = Company::find($booking->company_id);
+        $method = $company?->settings['allocation_method'] ?? 'per_banquet';
+        $fixedSlugs = $company?->settings['fixed_cost_slugs'] ?? ['rent', 'payroll', 'utilities'];
+
+        $monthStart = $booking->date->copy()->startOfMonth();
+        $monthEnd = $booking->date->copy()->endOfMonth();
+
+        $fixedTotal = (float) Transaction::where('company_id', $booking->company_id)
+            ->where('restaurant_id', $booking->restaurant_id)
+            ->where('type', 'expense')
+            ->whereIn('status', ['APPROVED', 'PAID'])
+            ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->whereHas('category', fn ($q) => $q->whereIn('slug', $fixedSlugs))
+            ->sum('amount');
+
+        if ($fixedTotal <= 0) {
+            return 0.0;
+        }
+
+        // База распределения: проведенные и подтвержденные банкеты месяца.
+        $peers = EventBooking::with('payments')
+            ->where('restaurant_id', $booking->restaurant_id)
+            ->whereIn('status', ['CONFIRMED', 'COMPLETED'])
+            ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get();
+
+        if ($peers->isEmpty()) {
+            return round($fixedTotal, 2);
+        }
+
+        if ($method === 'revenue_share') {
+            $totalRevenue = $peers->sum(fn (EventBooking $b) => $b->invoiceTotal());
+            if ($totalRevenue <= 0) {
+                return round($fixedTotal / $peers->count(), 2);
+            }
+
+            return round($fixedTotal * $booking->invoiceTotal() / $totalRevenue, 2);
+        }
+
+        return round($fixedTotal / $peers->count(), 2);
+    }
+}

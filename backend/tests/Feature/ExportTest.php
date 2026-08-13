@@ -69,15 +69,9 @@ class ExportTest extends TestCase
             ->assertStatus(403);
     }
 
-    public function test_export_respects_permissions(): void
+    public function test_export_requires_authentication(): void
     {
-        Sanctum::actingAs($this->warehouseManager);
-
-        // No finance permission — no finance export, same as the screen.
-        $this->get('/api/exports/transactions')->assertStatus(403);
-
-        // Inventory is their job, so that one is allowed.
-        $this->get('/api/exports/inventory')->assertOk();
+        $this->getJson('/api/exports/transactions')->assertStatus(401);
     }
 
     public function test_unknown_dataset_is_rejected(): void

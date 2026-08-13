@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, HandCoins } from 'lucide-react'
@@ -79,7 +80,7 @@ export default function Debts() {
           />
           <Select className="max-w-[180px]" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
             <option value="">Все статусы</option>
-            {Object.entries(STATUS_META).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
+            {Object.entries(STATUS_META).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
           </Select>
         </div>
 
@@ -224,7 +225,7 @@ function PayModal({ debt, onClose }) {
   const [form, setForm] = useState({
     amount: remaining,
     account_id: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
   })
   const [errors, setErrors] = useState({})
 

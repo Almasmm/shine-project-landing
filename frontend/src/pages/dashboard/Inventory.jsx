@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Pencil, SlidersHorizontal } from 'lucide-react'
@@ -206,7 +207,7 @@ function MovementsTab({ warehouseId }) {
       <div className="flex flex-wrap gap-3 px-6 pb-2 pt-5">
         <Select className="max-w-[220px]" value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}>
           <option value="">Все типы движений</option>
-          {Object.entries(MOVEMENT_META).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
+          {Object.entries(MOVEMENT_META).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
         </Select>
       </div>
       {isLoading ? (
@@ -325,7 +326,7 @@ function ProductModal({ modal, onClose }) {
           </Field>
           <Field label="Единица" required>
             <Select value={form.unit} onChange={(e) => set({ unit: e.target.value })}>
-              {Object.entries(UNITS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {Object.entries(UNITS).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
             </Select>
           </Field>
         </div>

@@ -216,7 +216,7 @@ function PayPayrollModal({ payroll, onClose }) {
     staleTime: 300000,
   })
 
-  const [form, setForm] = useState({ account_id: '', payment_date: new Date().toISOString().slice(0, 10) })
+  const [form, setForm] = useState({ account_id: '', payment_date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) })
   const [errors, setErrors] = useState({})
 
   const save = useMutation({

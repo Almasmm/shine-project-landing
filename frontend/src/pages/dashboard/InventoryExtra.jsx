@@ -24,7 +24,7 @@ export function CountsTab({ warehouses }) {
   const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [detail, setDetail] = useState(null)
-  const [form, setForm] = useState({ warehouse_id: '', date: new Date().toISOString().slice(0, 10) })
+  const [form, setForm] = useState({ warehouse_id: '', date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) })
 
   const { data, isLoading } = useQuery({
     queryKey: ['inventory-counts', page],

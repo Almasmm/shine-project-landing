@@ -33,19 +33,28 @@ class AuthorizationTest extends TestCase
             ->assertOk();
     }
 
-    public function test_warehouse_manager_cannot_access_finance(): void
+    public function test_admin_cannot_manage_users(): void
     {
-        Sanctum::actingAs($this->warehouseManager);
-
-        $this->getJson('/api/transactions')->assertStatus(403);
-        $this->getJson('/api/reports/pnl')->assertStatus(403);
-    }
-
-    public function test_accountant_cannot_manage_users(): void
-    {
-        Sanctum::actingAs($this->accountant);
+        Sanctum::actingAs($this->manager);
 
         $this->getJson('/api/users')->assertStatus(403);
+    }
+
+    public function test_admin_cannot_manage_restaurants(): void
+    {
+        Sanctum::actingAs($this->manager);
+
+        $this->postJson('/api/restaurants', ['name' => 'New'])->assertStatus(403);
+    }
+
+    public function test_admin_sees_finance_of_own_restaurant(): void
+    {
+        // По спеке администратор ведет весь расчет сам: финансы,
+        // закупочные цены и маржа для него открыты.
+        Sanctum::actingAs($this->manager);
+
+        $this->getJson('/api/transactions')->assertOk();
+        $this->getJson('/api/reports/pnl')->assertOk();
     }
 
     public function test_manager_scope_defaults_to_assigned_restaurants(): void

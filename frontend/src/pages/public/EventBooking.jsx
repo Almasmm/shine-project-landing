@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Minus, Plus, Loader2 } from 'lucide-r
 import { api, apiError } from '@/lib/api'
 import { cn, EVENT_TYPES, BOOKING_OPTIONS } from '@/lib/utils'
 import { money } from '@/lib/format'
+import { useI18n } from '@/lib/i18n'
 
 /*
  * Multi-step event booking widget in the landing design language:
@@ -17,7 +18,9 @@ const GOLD_DIM = '#C9A84C66'
 const DARK = '#0F0F0F'
 
 const STEPS = ['Ресторан', 'Дата', 'Время', 'Гости и формат', 'Контакты', 'Подтверждение']
-const DURATIONS = [2, 3, 4, 5, 6]
+// 1.5–3 часа — Ас (поминальный обед), банкеты — до 6 часов.
+const DURATIONS = [1.5, 2, 3, 4, 5, 6]
+const durationLabel = (d, t = (s) => s) => (d === 6 ? t('6+ часов') : d === 1.5 ? t('1,5 часа') : t('{n} часа', { n: d }))
 
 /* Landing-styled field primitives (scoped to this widget) */
 function LField({ label, error, required, children, className }) {
@@ -79,9 +82,12 @@ function GoldButton({ children, outline = false, disabled, loading, onClick, cla
 }
 
 export default function EventBookingPage({ embedded = false }) {
+  const { t, locale } = useI18n()
+  const dateLocale = locale === 'kz' ? 'kk-KZ' : 'ru-RU'
+
   useEffect(() => {
-    if (!embedded) document.title = 'Организовать мероприятие — Maison Group'
-  }, [embedded])
+    if (!embedded) document.title = t('Организовать мероприятие — Toi Group')
+  }, [embedded, t])
 
   const [params] = useSearchParams()
   const [step, setStep] = useState(0)
@@ -203,7 +209,7 @@ export default function EventBookingPage({ embedded = false }) {
     true,
   ][step]
 
-  const minDate = new Date().toISOString().slice(0, 10)
+  const minDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 
   /* ------------------------------------------------------------ Success --- */
   if (done) {
@@ -212,16 +218,16 @@ export default function EventBookingPage({ embedded = false }) {
         <div className="flex h-16 w-16 items-center justify-center border" style={{ borderColor: GOLD }}>
           <Check className="h-7 w-7" style={{ color: GOLD }} />
         </div>
-        <h2 className="mt-8 font-serif text-4xl font-medium text-[#1a1917]">Заявка отправлена</h2>
+        <h2 className="mt-8 font-serif text-4xl font-medium text-[#1a1917]">{t('Заявка отправлена')}</h2>
         <div className="mx-auto my-6 h-px w-[60px]" style={{ background: GOLD }} />
         <p className="max-w-md text-[15px] font-light leading-[1.85] text-[#1a1917]/70">
-          {done.message} Номер вашей заявки —{' '}
+          {t('Мы получили вашу заявку — администратор свяжется с вами для подтверждения деталей.')} {t('Номер вашей заявки —')}{' '}
           <span className="font-medium text-[#1a1917]">{done.data?.public_id}</span>.
         </p>
         {!embedded && (
           <div className="mt-9">
             <Link to="/">
-              <GoldButton outline>На главную</GoldButton>
+              <GoldButton outline>{t('На главную')}</GoldButton>
             </Link>
           </div>
         )}
@@ -259,7 +265,7 @@ export default function EventBookingPage({ embedded = false }) {
                   i === step ? 'text-[#1a1917]' : 'text-[#1a1917]/40'
                 )}
               >
-                {label}
+                {t(label)}
               </span>
             </button>
             {i < STEPS.length - 1 && <span className="hidden h-px w-8 sm:block" style={{ background: GOLD_DIM }} />}
@@ -273,7 +279,7 @@ export default function EventBookingPage({ embedded = false }) {
           {/* Step 1: restaurant */}
           {step === 0 && (
             <div>
-              <h3 className="text-center font-serif text-3xl font-medium">Выберите ресторан</h3>
+              <h3 className="text-center font-serif text-3xl font-medium">{t('Выберите ресторан')}</h3>
               <div className="mx-auto mt-5 h-px w-[40px]" style={{ background: GOLD }} />
               {loadingRestaurants ? (
                 <div className="mt-10 grid gap-5 sm:grid-cols-3">
@@ -311,7 +317,7 @@ export default function EventBookingPage({ embedded = false }) {
                             {r.cuisine}
                           </p>
                           <p className="mt-1.5 text-[12px] text-[#1a1917]/55">
-                            {r.district} · до {r.capacity} гостей
+                            {r.district} · {t('до {n} гостей', { n: r.capacity })}
                           </p>
                         </div>
                       </button>
@@ -327,7 +333,7 @@ export default function EventBookingPage({ embedded = false }) {
                   className="h-4 w-4 accent-[#C9A84C]"
                 />
                 <span className="text-[13.5px] font-light text-[#1a1917]/80">
-                  Помогите подобрать ресторан — менеджер предложит лучший вариант под ваш формат
+                  {t('Помогите подобрать ресторан — администратор предложит лучший вариант под ваш формат')}
                 </span>
               </label>
             </div>
@@ -336,11 +342,11 @@ export default function EventBookingPage({ embedded = false }) {
           {/* Step 2: date */}
           {step === 1 && (
             <div className="text-center">
-              <h3 className="font-serif text-3xl font-medium">Когда планируете событие?</h3>
+              <h3 className="font-serif text-3xl font-medium">{t('Когда планируете событие?')}</h3>
               <div className="mx-auto mt-5 h-px w-[40px]" style={{ background: GOLD }} />
-              <p className="mt-4 text-[13.5px] font-light text-[#1a1917]/60">Прошедшие даты недоступны</p>
+              <p className="mt-4 text-[13.5px] font-light text-[#1a1917]/60">{t('Прошедшие даты недоступны')}</p>
               <div className="mx-auto mt-8 max-w-xs">
-                <LField label="Дата мероприятия" error={errors.date?.[0]} required>
+                <LField label={t('Дата мероприятия')} error={errors.date?.[0]} required>
                   <LInput
                     type="date"
                     min={minDate}
@@ -355,7 +361,7 @@ export default function EventBookingPage({ embedded = false }) {
                 </LField>
                 {restaurant && (
                   <p className="mt-6 border px-4 py-3 text-[13px] font-light text-[#1a1917]/70" style={{ borderColor: GOLD_DIM }}>
-                    {restaurant.name} · {restaurant.district} · 12:00 — 00:00
+                    {restaurant.name} · {restaurant.district} · 10:00 — 24:00
                   </p>
                 )}
               </div>
@@ -365,11 +371,11 @@ export default function EventBookingPage({ embedded = false }) {
           {/* Step 3: time & hall */}
           {step === 2 && (
             <div>
-              <h3 className="text-center font-serif text-3xl font-medium">Время и зал</h3>
+              <h3 className="text-center font-serif text-3xl font-medium">{t('Время и зал')}</h3>
               <div className="mx-auto mt-5 h-px w-[40px]" style={{ background: GOLD }} />
               <div className="mt-10 grid gap-10 lg:grid-cols-2">
                 <div>
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">Длительность</p>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">{t('Длительность')}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {DURATIONS.map((d) => {
                       const active = form.duration === d
@@ -384,7 +390,7 @@ export default function EventBookingPage({ embedded = false }) {
                             color: active ? '#0F0F0F' : '#1a1917',
                           }}
                         >
-                          {d === 6 ? '6+ часов' : `${d} часа`}
+                          {durationLabel(d, t)}
                         </button>
                       )
                     })}
@@ -392,14 +398,14 @@ export default function EventBookingPage({ embedded = false }) {
 
                   {detail?.event_spaces?.length > 0 && (
                     <div className="mt-8">
-                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">Зал</p>
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">{t('Зал')}</p>
                       <div className="mt-3 space-y-2">
                         <button
                           onClick={() => set({ event_space_id: null, start_time: '' })}
                           className="w-full cursor-pointer border px-4 py-3 text-left text-[13.5px] font-light transition-all"
                           style={{ borderColor: !form.event_space_id ? GOLD : '#1a191722', borderWidth: !form.event_space_id ? 2 : 1 }}
                         >
-                          Решу позже вместе с менеджером
+                          {t('Решу позже вместе с администратором')}
                         </button>
                         {detail.event_spaces.map((s) => {
                           const active = form.event_space_id === s.id
@@ -412,7 +418,7 @@ export default function EventBookingPage({ embedded = false }) {
                             >
                               <span className="font-serif text-[16px]">{s.name}</span>
                               <span className="whitespace-nowrap text-[11px] uppercase tracking-[0.08em] text-[#1a1917]/50">
-                                {s.minimum_guests}–{s.capacity} гостей
+                                {t('{min}–{max} гостей', { min: s.minimum_guests, max: s.capacity })}
                               </span>
                             </button>
                           )
@@ -423,11 +429,11 @@ export default function EventBookingPage({ embedded = false }) {
                 </div>
 
                 <div>
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">Время начала</p>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">{t('Время начала')}</p>
                   {errors.start_time && <p className="mt-2 text-[12px] text-[#a33]">{errors.start_time[0]}</p>}
                   {!form.date ? (
                     <p className="mt-3 border px-4 py-8 text-center text-[13px] font-light text-[#1a1917]/50" style={{ borderColor: GOLD_DIM }}>
-                      Сначала выберите дату
+                      {t('Сначала выберите дату')}
                     </p>
                   ) : loadingSlots ? (
                     <div className="mt-3 grid grid-cols-3 gap-2">
@@ -464,7 +470,7 @@ export default function EventBookingPage({ embedded = false }) {
                     </div>
                   )}
                   <p className="mt-3 text-[11.5px] font-light text-[#1a1917]/45">
-                    Недоступное время занято подтвержденными мероприятиями
+                    {t('Недоступное время занято подтвержденными мероприятиями (с учетом перерыва между событиями)')}
                   </p>
                 </div>
               </div>
@@ -474,12 +480,12 @@ export default function EventBookingPage({ embedded = false }) {
           {/* Step 4: guests & format */}
           {step === 3 && (
             <div>
-              <h3 className="text-center font-serif text-3xl font-medium">Гости и формат</h3>
+              <h3 className="text-center font-serif text-3xl font-medium">{t('Гости и формат')}</h3>
               <div className="mx-auto mt-5 h-px w-[40px]" style={{ background: GOLD }} />
               <div className="mt-10 grid gap-12 lg:grid-cols-2">
                 <div>
                   <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">
-                    Количество гостей
+                    {t('Количество гостей')}
                   </p>
                   {errors.guests && <p className="mt-2 text-center text-[12px] text-[#a33]">{errors.guests[0]}</p>}
                   <div className="mt-5 flex items-center justify-center gap-6">
@@ -499,7 +505,7 @@ export default function EventBookingPage({ embedded = false }) {
                         onChange={(e) => set({ guests: Math.max(1, Number(e.target.value || 1)) })}
                         className="w-full bg-transparent text-center font-serif text-[54px] font-medium text-[#1a1917] outline-none"
                       />
-                      <p className="text-[10px] uppercase tracking-[0.2em] text-[#1a1917]/50">гостей</p>
+                      <p className="text-[10px] uppercase tracking-[0.2em] text-[#1a1917]/50">{t('гостей')}</p>
                     </div>
                     <button
                       onClick={() => set({ guests: Math.min(spaceCapacity, form.guests + 5) })}
@@ -510,11 +516,11 @@ export default function EventBookingPage({ embedded = false }) {
                     </button>
                   </div>
                   <p className="mt-3 text-center text-[11.5px] font-light text-[#1a1917]/45">
-                    Вместимость {form.event_space_id ? 'выбранного зала' : 'ресторана'} — до {spaceCapacity} гостей
+                    {t(form.event_space_id ? 'Вместимость выбранного зала — до {n} гостей' : 'Вместимость ресторана — до {n} гостей', { n: spaceCapacity })}
                   </p>
 
                   <div className="mt-9">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">Дополнительно</p>
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">{t('Дополнительно')}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {Object.entries(BOOKING_OPTIONS).map(([key, label]) => {
                         const active = form.options.includes(key)
@@ -531,7 +537,7 @@ export default function EventBookingPage({ embedded = false }) {
                               color: active ? '#8a6d33' : '#1a1917cc',
                             }}
                           >
-                            {label}
+                            {t(label)}
                           </button>
                         )
                       })}
@@ -540,7 +546,7 @@ export default function EventBookingPage({ embedded = false }) {
                 </div>
 
                 <div>
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">Тип мероприятия</p>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#1a1917]/60">{t('Тип мероприятия')}</p>
                   {errors.event_type && <p className="mt-2 text-[12px] text-[#a33]">{errors.event_type[0]}</p>}
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     {Object.entries(EVENT_TYPES).map(([key, label]) => {
@@ -556,18 +562,18 @@ export default function EventBookingPage({ embedded = false }) {
                           }}
                         >
                           <span className={cn('text-[12px] leading-tight', active ? 'font-medium text-[#0F0F0F]' : 'text-[#1a1917]/80')}>
-                            {label}
+                            {t(label)}
                           </span>
                         </button>
                       )
                     })}
                   </div>
                   <div className="mt-6">
-                    <LField label="Расскажите, каким вы представляете ваше мероприятие">
+                    <LField label={t('Расскажите, каким вы представляете ваше мероприятие')}>
                       <LTextarea
                         value={form.comment}
                         onChange={(e) => set({ comment: e.target.value })}
-                        placeholder="Формат, атмосфера, особые пожелания..."
+                        placeholder={t('Формат, атмосфера, особые пожелания...')}
                       />
                     </LField>
                   </div>
@@ -579,16 +585,16 @@ export default function EventBookingPage({ embedded = false }) {
           {/* Step 5: contacts */}
           {step === 4 && (
             <div className="mx-auto max-w-md">
-              <h3 className="text-center font-serif text-3xl font-medium">Как с вами связаться?</h3>
+              <h3 className="text-center font-serif text-3xl font-medium">{t('Как с вами связаться?')}</h3>
               <div className="mx-auto mt-5 h-px w-[40px]" style={{ background: GOLD }} />
               <div className="mt-9 space-y-6">
-                <LField label="Ваше имя" error={errors.name?.[0]} required>
-                  <LInput value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Имя и фамилия" error={errors.name} />
+                <LField label={t('Ваше имя')} error={errors.name?.[0]} required>
+                  <LInput value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('Имя и фамилия')} error={errors.name} />
                 </LField>
-                <LField label="Телефон" error={errors.phone?.[0]} required>
+                <LField label={t('Телефон')} error={errors.phone?.[0]} required>
                   <LInput value={form.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+7 (___) ___-__-__" error={errors.phone} />
                 </LField>
-                <LField label="Email" error={errors.email?.[0]} required>
+                <LField label={t('Email')} error={errors.email?.[0]} required>
                   <LInput type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} placeholder="you@example.com" error={errors.email} />
                 </LField>
               </div>
@@ -598,20 +604,20 @@ export default function EventBookingPage({ embedded = false }) {
           {/* Step 6: summary */}
           {step === 5 && (
             <div className="mx-auto max-w-lg">
-              <h3 className="text-center font-serif text-3xl font-medium">Проверьте детали</h3>
+              <h3 className="text-center font-serif text-3xl font-medium">{t('Проверьте детали')}</h3>
               <div className="mx-auto mt-5 h-px w-[40px]" style={{ background: GOLD }} />
               <dl className="mt-9 border" style={{ borderColor: GOLD_DIM }}>
                 {[
-                  ['Ресторан', restaurant?.name + (form.help_choose ? ' (нужна помощь с выбором)' : '')],
-                  ['Зал', detail?.event_spaces?.find((s) => s.id === form.event_space_id)?.name || 'Определим с менеджером'],
-                  ['Дата', form.date ? new Date(form.date + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'],
-                  ['Начало', form.start_time],
-                  ['Длительность', form.duration === 6 ? '6+ часов' : `${form.duration} часа`],
-                  ['Гостей', form.guests],
-                  ['Тип', EVENT_TYPES[form.event_type]],
-                  ['Опции', form.options.length ? form.options.map((o) => BOOKING_OPTIONS[o]).join(', ') : '—'],
-                  ['Контакт', `${form.name} · ${form.phone}`],
-                  ['Email', form.email],
+                  [t('Ресторан'), restaurant?.name + (form.help_choose ? t(' (нужна помощь с выбором)') : '')],
+                  [t('Зал'), detail?.event_spaces?.find((s) => s.id === form.event_space_id)?.name || t('Определим с администратором')],
+                  [t('Дата'), form.date ? new Date(form.date + 'T00:00:00').toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'],
+                  [t('Начало'), form.start_time],
+                  [t('Длительность'), durationLabel(form.duration, t)],
+                  [t('Гостей'), form.guests],
+                  [t('Тип'), t(EVENT_TYPES[form.event_type])],
+                  [t('Опции'), form.options.length ? form.options.map((o) => t(BOOKING_OPTIONS[o])).join(', ') : '—'],
+                  [t('Контакт'), `${form.name} · ${form.phone}`],
+                  [t('Email'), form.email],
                 ].map(([label, value], i) => (
                   <div
                     key={label}
@@ -625,7 +631,7 @@ export default function EventBookingPage({ embedded = false }) {
               </dl>
               {restaurant && (
                 <p className="mt-5 text-center text-[12.5px] font-light text-[#1a1917]/55">
-                  Ориентировочный бюджет от {money(form.guests * Number(restaurant.average_check || 0), { compact: true })} — уточним при подтверждении
+                  {t('Ориентировочный бюджет от {sum} — уточним при подтверждении', { sum: money(form.guests * Number(restaurant.average_check || 0), { compact: true }) })}
                 </p>
               )}
             </div>
@@ -638,15 +644,15 @@ export default function EventBookingPage({ embedded = false }) {
               disabled={step === 0}
               className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#1a1917]/50 transition-colors hover:text-[#1a1917] disabled:cursor-not-allowed disabled:opacity-30"
             >
-              <ChevronLeft className="h-4 w-4" /> Назад
+              <ChevronLeft className="h-4 w-4" /> {t('Назад')}
             </button>
             {step < STEPS.length - 1 ? (
               <GoldButton disabled={!canNext} onClick={() => setStep((s) => s + 1)}>
-                Далее <ChevronRight className="h-4 w-4" />
+                {t('Далее')} <ChevronRight className="h-4 w-4" />
               </GoldButton>
             ) : (
               <GoldButton loading={submit.isPending} onClick={() => submit.mutate()}>
-                Отправить заявку
+                {t('Отправить заявку')}
               </GoldButton>
             )}
           </div>
@@ -658,23 +664,23 @@ export default function EventBookingPage({ embedded = false }) {
             <img src={restaurant.cover_image} alt={restaurant.name} className="aspect-[16/9] w-full object-cover" />
           ) : (
             <div className="flex aspect-[16/9] items-center justify-center text-[11px] uppercase tracking-[0.2em] text-white/40">
-              Выберите ресторан
+              {t('Выберите ресторан')}
             </div>
           )}
           <div className="p-6">
             <p className="text-[10px] font-semibold uppercase tracking-[0.24em]" style={{ color: GOLD }}>
-              Ваша заявка
+              {t('Ваша заявка')}
             </p>
             <p className="mt-2 font-serif text-[24px] font-medium text-[#F5F0E8]">
-              {restaurant?.name || 'Ресторан не выбран'}
+              {restaurant?.name || t('Ресторан не выбран')}
             </p>
             <dl className="mt-5 space-y-2.5 border-t pt-5" style={{ borderColor: '#ffffff1a' }}>
               {[
-                ['Дата', form.date ? new Date(form.date + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '—'],
-                ['Начало', form.start_time || '—'],
-                ['Длительность', form.duration === 6 ? '6+ часов' : `${form.duration} часа`],
-                ['Гостей', form.guests],
-                ['Формат', EVENT_TYPES[form.event_type] || '—'],
+                [t('Дата'), form.date ? new Date(form.date + 'T00:00:00').toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }) : '—'],
+                [t('Начало'), form.start_time || '—'],
+                [t('Длительность'), durationLabel(form.duration, t)],
+                [t('Гостей'), form.guests],
+                [t('Формат'), form.event_type ? t(EVENT_TYPES[form.event_type]) : '—'],
               ].map(([label, value]) => (
                 <div key={label} className="flex justify-between text-[13px]">
                   <dt className="font-light text-[#F5F0E8]/50">{label}</dt>
@@ -684,9 +690,9 @@ export default function EventBookingPage({ embedded = false }) {
             </dl>
             {restaurant && (
               <p className="mt-5 border-t pt-4 text-[12px] font-light leading-relaxed text-[#F5F0E8]/55" style={{ borderColor: '#ffffff1a' }}>
-                Ориентировочный бюджет от{' '}
+                {t('Ориентировочный бюджет от')}{' '}
                 <span style={{ color: GOLD }}>{money(form.guests * Number(restaurant.average_check || 0), { compact: true })}</span>
-                {' '}— уточним при подтверждении
+                {' '}{t('— уточним при подтверждении')}
               </p>
             )}
           </div>

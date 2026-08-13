@@ -50,23 +50,28 @@ class TransactionController extends Controller
         $data = $this->validatePayload($request);
         $this->assertRestaurantAccess($request, $data['restaurant_id'] ?? null);
 
-        // Approval workflow: large expenses require an explicit approval step.
+        // Approval workflow: крупный расход администратора одобряет владелец.
         $threshold = (float) (\App\Models\Company::find($request->user()->company_id)?->settings['expense_approval_threshold'] ?? 500000);
         $needsApproval = $data['type'] === 'expense'
             && (float) $data['amount'] >= $threshold
-            && ! $request->user()->can('manage-finance');
+            && ! $request->user()->can('approve-reports');
 
         $status = $needsApproval ? 'SUBMITTED' : 'PAID';
 
+        // Привязка расхода к банкету или к заказу поставщику (§5.6.8: расходы
+        // доставки/закупа живут своей категорией со ссылкой на заказ).
         $eventId = $data['event_booking_id'] ?? null;
-        unset($data['event_booking_id']);
+        $purchaseId = $data['purchase_order_id'] ?? null;
+        unset($data['event_booking_id'], $data['purchase_order_id']);
+
+        $referenceType = $eventId ? \App\Models\EventBooking::class : ($purchaseId ? \App\Models\PurchaseOrder::class : null);
 
         $transaction = Transaction::create([
             ...$data,
             'status' => $status,
             'paid_date' => $status === 'PAID' ? ($data['paid_date'] ?? $data['date']) : null,
-            'reference_type' => $eventId ? \App\Models\EventBooking::class : null,
-            'reference_id' => $eventId,
+            'reference_type' => $referenceType,
+            'reference_id' => $eventId ?? $purchaseId,
             'company_id' => $request->user()->company_id,
             'created_by' => $request->user()->id,
         ]);
@@ -123,13 +128,14 @@ class TransactionController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'paid_date' => ['nullable', 'date'],
             'event_booking_id' => ['nullable', 'integer', 'exists:event_bookings,id'],
+            'purchase_order_id' => ['nullable', 'integer', 'exists:purchase_orders,id'],
         ]);
     }
 
     /** Approve a submitted expense: it is now recognized in P&L (accrual). */
     public function approve(Request $request, Transaction $transaction): JsonResponse
     {
-        Gate::authorize('manage-finance');
+        Gate::authorize('approve-reports');
         abort_unless($transaction->company_id === $request->user()->company_id, 404);
         abort_unless($transaction->status === 'SUBMITTED', 422, 'Одобрить можно только отправленную операцию.');
 
@@ -141,7 +147,7 @@ class TransactionController extends Controller
 
     public function reject(Request $request, Transaction $transaction): JsonResponse
     {
-        Gate::authorize('manage-finance');
+        Gate::authorize('approve-reports');
         abort_unless($transaction->company_id === $request->user()->company_id, 404);
         abort_unless(in_array($transaction->status, ['SUBMITTED', 'APPROVED']), 422, 'Операция уже обработана.');
 

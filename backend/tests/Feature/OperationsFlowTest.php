@@ -221,7 +221,7 @@ class OperationsFlowTest extends TestCase
         $pnl = $this->getJson('/api/reports/pnl?preset=month&restaurant_id='.$this->restaurant->id)->json('data.current');
         $this->assertEqualsWithDelta(0.0, (float) $pnl['cogs'], 0.01);
 
-        Sanctum::actingAs($this->accountant);
+        Sanctum::actingAs($this->owner);
         $this->postJson("/api/transactions/{$tx['id']}/approve")->assertOk();
 
         // Approved: recognized in P&L by business date...
@@ -248,11 +248,11 @@ class OperationsFlowTest extends TestCase
             'restaurant_id' => $this->restaurant->id, 'customer_id' => $customer->id,
             'date' => now()->addDays(14)->toDateString(), 'start_time' => '18:00:00', 'end_time' => '22:00:00',
             'duration_hours' => 4, 'guests' => 40, 'event_type' => 'CORPORATE',
-            'status' => 'DEPOSIT_PENDING', 'agreed_amount' => 1000000,
+            'status' => 'AGREED', 'agreed_amount' => 1000000,
         ]);
 
         $this->postJson("/api/events/{$event->id}/payments", [
-            'type' => 'deposit', 'amount' => 300000,
+            'type' => 'deposit', 'amount' => 300000, 'method' => 'cash',
             'account_id' => $this->account->id, 'date' => now()->toDateString(),
         ])->assertStatus(201);
 

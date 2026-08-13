@@ -17,7 +17,7 @@ class InventoryFlowTest extends TestCase
     {
         parent::setUp();
         $this->setUpCompany();
-        Sanctum::actingAs($this->warehouseManager);
+        Sanctum::actingAs($this->owner);
     }
 
     private function stock(): float
@@ -133,8 +133,6 @@ class InventoryFlowTest extends TestCase
 
     public function test_expense_creation_appears_in_pnl(): void
     {
-        Sanctum::actingAs($this->accountant);
-
         $this->postJson('/api/transactions', [
             'type' => 'expense',
             'amount' => 50000,

@@ -57,7 +57,7 @@ class WriteOffController extends Controller
         ]);
 
         $warehouse = Warehouse::where('company_id', $request->user()->company_id)->findOrFail($data['warehouse_id']);
-        if ($warehouse->restaurant_id && $request->user()->role !== 'WAREHOUSE_MANAGER') {
+        if ($warehouse->restaurant_id) {
             $this->assertRestaurantAccess($request, $warehouse->restaurant_id);
         }
 

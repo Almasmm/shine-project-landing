@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Pencil, Landmark, CreditCard, Banknote, Wallet, ArrowLeftRight } from 'lucide-react'
@@ -141,7 +142,7 @@ function AccountModal({ modal, onClose }) {
         <div className="grid grid-cols-2 gap-4">
           <Field label="Тип" required>
             <Select value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}>
-              {Object.entries(TYPE_META).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
+              {Object.entries(TYPE_META).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
             </Select>
           </Field>
           <Field label="Ресторан">
@@ -185,7 +186,7 @@ function TransferModal({ accounts, onClose }) {
   const qc = useQueryClient()
   const [form, setForm] = useState({
     from_account_id: '', to_account_id: '', amount: '',
-    date: new Date().toISOString().slice(0, 10), description: '',
+    date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), description: '',
   })
   const [errors, setErrors] = useState({})
 

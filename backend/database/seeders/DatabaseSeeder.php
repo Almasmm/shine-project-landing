@@ -12,8 +12,7 @@ class DatabaseSeeder extends Seeder
             CoreSeeder::class,
             SupplySeeder::class,
             PeopleSeeder::class,
-            HistorySeeder::class,
-            ErpUpgradeSeeder::class,
+            BanquetHistorySeeder::class,
         ]);
     }
 }

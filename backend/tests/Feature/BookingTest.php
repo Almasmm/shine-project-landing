@@ -134,13 +134,13 @@ class BookingTest extends TestCase
         $this->assertTrue($slots['15:00']['available']);  // 15-17 free
     }
 
-    public function test_confirming_event_checks_conflicts_in_crm(): void
+    public function test_reschedule_of_confirmed_booking_checks_conflicts(): void
     {
         \Laravel\Sanctum\Sanctum::actingAs($this->owner);
         $date = now()->addDays(12)->toDateString();
         $customer = \App\Models\Customer::create(['company_id' => $this->company->id, 'name' => 'Z']);
 
-        $make = fn (string $start, string $end, string $status) => EventBooking::create([
+        $make = fn (string $start, string $end, int $minutes, string $status) => EventBooking::create([
             'public_id' => 'EV-'.uniqid(),
             'company_id' => $this->company->id,
             'restaurant_id' => $this->restaurant->id,
@@ -149,16 +149,18 @@ class BookingTest extends TestCase
             'date' => $date,
             'start_time' => $start,
             'end_time' => $end,
-            'duration_hours' => 2,
+            'duration_hours' => (int) ceil($minutes / 60),
+            'duration_minutes' => $minutes,
             'guests' => 15,
             'event_type' => 'BANQUET',
             'status' => $status,
         ]);
 
-        $make('18:00:00', '22:00:00', 'CONFIRMED');
-        $pending = $make('19:00:00', '21:00:00', 'NEGOTIATION');
+        $make('18:00:00', '22:00:00', 240, 'CONFIRMED');
+        $confirmed = $make('12:00:00', '14:00:00', 120, 'CONFIRMED');
 
-        $this->putJson("/api/events/{$pending->id}", ['status' => 'CONFIRMED'])
+        // Перенос подтвержденной брони на занятое время — отказ.
+        $this->putJson("/api/events/{$confirmed->id}", ['start_time' => '19:00'])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['status']);
     }

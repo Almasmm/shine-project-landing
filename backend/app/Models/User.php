@@ -14,7 +14,12 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
-    public const ROLES = ['OWNER', 'ADMIN', 'ACCOUNTANT', 'RESTAURANT_MANAGER', 'WAREHOUSE_MANAGER'];
+    /**
+     * OWNER — владелец сети: всё по всем ресторанам, утверждение отчетов.
+     * ADMIN — администратор ресторана: только назначенные рестораны
+     * (pivot restaurant_user), видит закупочные цены и маржу.
+     */
+    public const ROLES = ['OWNER', 'ADMIN'];
 
     protected $fillable = [
         'company_id', 'name', 'email', 'password', 'role', 'phone', 'position', 'is_active',
@@ -53,10 +58,11 @@ class User extends Authenticatable
 
     /**
      * Whether the user can see every restaurant of the company.
+     * Only the owner: administrators are scoped to their restaurants.
      */
     public function hasCompanyWideAccess(): bool
     {
-        return in_array($this->role, ['OWNER', 'ADMIN', 'ACCOUNTANT']);
+        return $this->role === 'OWNER';
     }
 
     /**

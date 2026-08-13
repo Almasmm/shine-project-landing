@@ -31,7 +31,21 @@ class SettingsController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:120'],
             'address' => ['nullable', 'string', 'max:255'],
+            // Банкетные параметры — «настраиваемые» правила спеки живут здесь.
+            'settings' => ['sometimes', 'array'],
+            'settings.booking_gap_minutes' => ['nullable', 'integer', 'min:30', 'max:240'],       // §5.1: буфер между событиями, минимум 30
+            'settings.discount_approval_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],  // §5.10: скидка выше — только владелец
+            'settings.expense_approval_threshold' => ['nullable', 'numeric', 'min:0'],            // §5.9: крупный расход — одобрение владельца
+            'settings.allocation_method' => ['nullable', 'in:per_banquet,revenue_share'],         // §5.9: метод аллокации фиксированных
+            'settings.service_charge_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
         ]);
+
+        if (array_key_exists('settings', $data)) {
+            $old = $company->settings ?? [];
+            // Точечное слияние: не затираем ключи, которые форма не прислала.
+            $data['settings'] = array_merge($old, array_filter($data['settings'], fn ($v) => $v !== null));
+            AuditLog::write('settings_updated', Company::class, $company->id, ['settings' => $old], ['settings' => $data['settings']]);
+        }
 
         $company->update($data);
 

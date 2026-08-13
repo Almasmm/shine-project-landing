@@ -99,7 +99,7 @@ class AlertsService
         // 5. Events waiting for deposit
         $pendingDeposits = EventBooking::where('company_id', $companyId)
             ->whereIn('restaurant_id', $restaurantIds)
-            ->whereIn('status', ['DEPOSIT_PENDING'])
+            ->whereIn('status', ['AGREED'])
             ->where('date', '>=', now()->toDateString())
             ->count();
         if ($pendingDeposits > 0) {
@@ -107,6 +107,37 @@ class AlertsService
                 'type' => 'EVENT_DEPOSIT_PENDING', 'severity' => 'medium', 'link' => '/dashboard/events',
                 'title' => "Мероприятий ждут депозит: {$pendingDeposits}",
                 'message' => 'Без депозита дата не защищена от двойного бронирования.',
+            ];
+        }
+
+        // 5b. Подтвержденные события скоро, а закупочный платеж не получен (§5.2):
+        // брони не истекают автоматически — система только предупреждает.
+        $purchasingDue = EventBooking::where('company_id', $companyId)
+            ->whereIn('restaurant_id', $restaurantIds)
+            ->where('status', 'CONFIRMED')
+            ->whereBetween('date', [now()->toDateString(), now()->addDays(14)->toDateString()])
+            ->whereDoesntHave('payments', fn ($q) => $q->where('type', 'purchasing'))
+            ->count();
+        if ($purchasingDue > 0) {
+            $alerts[] = [
+                'type' => 'EVENT_PURCHASING_DUE', 'severity' => 'medium', 'link' => '/dashboard/events',
+                'title' => "Ждут закупочный платеж: {$purchasingDue}",
+                'message' => 'До события меньше 14 дней, а закупочный платеж не получен.',
+            ];
+        }
+
+        // 5c. Подтвержденные банкеты в ближайшие 3 дня без официантов (§5.13).
+        $unstaffed = EventBooking::where('company_id', $companyId)
+            ->whereIn('restaurant_id', $restaurantIds)
+            ->where('status', 'CONFIRMED')
+            ->whereBetween('date', [now()->toDateString(), now()->addDays(3)->toDateString()])
+            ->whereDoesntHave('shifts')
+            ->count();
+        if ($unstaffed > 0) {
+            $alerts[] = [
+                'type' => 'EVENT_NO_WAITERS', 'severity' => 'high', 'link' => '/dashboard/events',
+                'title' => "Банкетов без официантов: {$unstaffed}",
+                'message' => 'До события меньше 3 дней, а официанты не назначены.',
             ];
         }
 

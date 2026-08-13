@@ -140,7 +140,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
     // CSV exports — same scope, period and gate as the screen they come from
     Route::get('/exports/{dataset}', ExportController::class)
-        ->whereIn('dataset', ['pnl', 'cash-flow', 'restaurants', 'transactions', 'inventory', 'payroll', 'events', 'purchases', 'write-offs']);
+        ->whereIn('dataset', ['pnl', 'cash-flow', 'restaurants', 'transactions', 'inventory', 'payroll', 'events', 'purchases', 'write-offs', 'banquet-reports', 'waiter-payouts', 'purchase-list']);
 
     // Finance
     Route::get('/transactions', [TransactionController::class, 'index']);
@@ -169,6 +169,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     // Purchases
     Route::get('/purchases', [PurchaseOrderController::class, 'index']);
     Route::post('/purchases', [PurchaseOrderController::class, 'store']);
+    // Лист закупки (§5.6.1) — до {purchase}, иначе слово перехватит биндинг
+    Route::get('/purchases/suggested', [PurchaseOrderController::class, 'suggested']);
     Route::get('/purchases/{purchase}', [PurchaseOrderController::class, 'show']);
     Route::put('/purchases/{purchase}', [PurchaseOrderController::class, 'update']);
     Route::post('/purchases/{purchase}/status', [PurchaseOrderController::class, 'changeStatus']);
@@ -212,8 +214,88 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     // Events CRM
     Route::get('/events', [EventCrmController::class, 'index']);
     Route::get('/events/calendar', [EventCrmController::class, 'calendar']);
+    // «Лист дня» (§8 printing) — до {event}-биндинга
+    Route::get('/events/day-sheet', [\App\Http\Controllers\Api\BanquetReportController::class, 'daySheet']);
     Route::get('/events/{event}', [EventCrmController::class, 'show']);
     Route::put('/events/{event}', [EventCrmController::class, 'update']);
+
+    // Waitlist — очередь на занятые даты
+    Route::get('/waitlist', [\App\Http\Controllers\Api\WaitlistController::class, 'index']);
+    Route::post('/waitlist', [\App\Http\Controllers\Api\WaitlistController::class, 'store']);
+    Route::post('/waitlist/{entry}/status', [\App\Http\Controllers\Api\WaitlistController::class, 'changeStatus']);
+
+    // Банкетные меню (пакеты с ценой за место, версионируются)
+    Route::get('/banquet-menus', [\App\Http\Controllers\Api\BanquetMenuController::class, 'index']);
+    Route::post('/banquet-menus', [\App\Http\Controllers\Api\BanquetMenuController::class, 'store']);
+    Route::get('/banquet-menus/{banquetMenu}', [\App\Http\Controllers\Api\BanquetMenuController::class, 'show']);
+    Route::put('/banquet-menus/{banquetMenu}', [\App\Http\Controllers\Api\BanquetMenuController::class, 'update']);
+    Route::post('/banquet-menus/{banquetMenu}/versions', [\App\Http\Controllers\Api\BanquetMenuController::class, 'storeVersion']);
+
+    // Себестоимость банкета: план по нормам, выдачи и возвраты со склада
+    Route::get('/events/{event}/plan-cost', [\App\Http\Controllers\Api\EventCostController::class, 'planCost']);
+    Route::get('/events/{event}/stock', [\App\Http\Controllers\Api\EventCostController::class, 'stock']);
+    Route::post('/events/{event}/stock/issue', [\App\Http\Controllers\Api\EventCostController::class, 'issue']);
+    Route::post('/events/{event}/stock/return', [\App\Http\Controllers\Api\EventCostController::class, 'returnItems']);
+
+    // Отчеты банкетов: draft → submitted → approved (владелец), reopen с причиной
+    Route::get('/banquet-reports', [\App\Http\Controllers\Api\BanquetReportController::class, 'index']);
+    Route::get('/banquet-reports/{report}/pdf', [\App\Http\Controllers\Api\BanquetReportController::class, 'pdf']);
+    Route::post('/events/{event}/report/generate', [\App\Http\Controllers\Api\BanquetReportController::class, 'generate']);
+    Route::put('/banquet-reports/{report}', [\App\Http\Controllers\Api\BanquetReportController::class, 'update']);
+    Route::post('/banquet-reports/{report}/submit', [\App\Http\Controllers\Api\BanquetReportController::class, 'submit']);
+    Route::post('/banquet-reports/{report}/approve', [\App\Http\Controllers\Api\BanquetReportController::class, 'approve']);
+    Route::post('/banquet-reports/{report}/reopen', [\App\Http\Controllers\Api\BanquetReportController::class, 'reopen']);
+    Route::post('/banquet-reports/recalc-month', [\App\Http\Controllers\Api\BanquetReportController::class, 'recalcMonth']);
+    Route::get('/reports/cancelled-events', [\App\Http\Controllers\Api\BanquetReportController::class, 'cancelled']);
+
+    // Официанты: ростер + KPI, смены на банкете, ведомость, ставки поваров
+    Route::get('/waiters', [\App\Http\Controllers\Api\WaiterController::class, 'index']);
+    Route::post('/waiters', [\App\Http\Controllers\Api\WaiterController::class, 'store']);
+    Route::put('/waiters/{waiter}', [\App\Http\Controllers\Api\WaiterController::class, 'update']);
+    Route::get('/events/{event}/shifts', [\App\Http\Controllers\Api\WaiterController::class, 'shifts']);
+    Route::post('/events/{event}/shifts', [\App\Http\Controllers\Api\WaiterController::class, 'assign']);
+    Route::put('/waiter-shifts/{shift}', [\App\Http\Controllers\Api\WaiterController::class, 'updateShift']);
+    Route::delete('/waiter-shifts/{shift}', [\App\Http\Controllers\Api\WaiterController::class, 'removeShift']);
+    Route::get('/waiter-payouts', [\App\Http\Controllers\Api\WaiterController::class, 'payouts']);
+    Route::post('/waiter-payouts/pay', [\App\Http\Controllers\Api\WaiterController::class, 'pay']);
+    Route::get('/cook-rates', [\App\Http\Controllers\Api\WaiterController::class, 'cookRates']);
+    Route::post('/cook-rates', [\App\Http\Controllers\Api\WaiterController::class, 'storeCookRate']);
+
+    // Карточка клиента (§4 Client): история событий и открытый долг
+    Route::get('/customers/{customer}', [\App\Http\Controllers\Api\CustomerController::class, 'show']);
+
+    // Услуги (§4 Service): справочник + привязка к броням со снапшотом цены
+    Route::get('/services', [\App\Http\Controllers\Api\ServiceController::class, 'index']);
+    Route::post('/services', [\App\Http\Controllers\Api\ServiceController::class, 'store']);
+    Route::put('/services/{service}', [\App\Http\Controllers\Api\ServiceController::class, 'update']);
+    Route::post('/events/{event}/services', [\App\Http\Controllers\Api\ServiceController::class, 'attach']);
+    Route::delete('/event-services/{bookingService}', [\App\Http\Controllers\Api\ServiceController::class, 'detach']);
+
+    // Товары клиента (§5.7): отдельная книга, не входит в себестоимость
+    Route::get('/events/{event}/client-goods', [\App\Http\Controllers\Api\ClientGoodsController::class, 'index']);
+    Route::post('/events/{event}/client-goods', [\App\Http\Controllers\Api\ClientGoodsController::class, 'store']);
+    Route::post('/client-goods/{good}/receive', [\App\Http\Controllers\Api\ClientGoodsController::class, 'receive']);
+    Route::post('/client-goods/{good}/return', [\App\Http\Controllers\Api\ClientGoodsController::class, 'returnToClient']);
+    Route::post('/client-goods/{good}/to-stock', [\App\Http\Controllers\Api\ClientGoodsController::class, 'moveToStock']);
+
+    // Имущество: посуда, текстиль, техника; бой и штрафы клиентам
+    Route::get('/assets', [\App\Http\Controllers\Api\AssetController::class, 'index']);
+    Route::post('/assets', [\App\Http\Controllers\Api\AssetController::class, 'store']);
+    Route::put('/assets/{asset}', [\App\Http\Controllers\Api\AssetController::class, 'update']);
+    Route::post('/assets/{asset}/breakage', [\App\Http\Controllers\Api\AssetController::class, 'breakage']);
+    Route::get('/asset-breakages', [\App\Http\Controllers\Api\AssetController::class, 'breakages']);
+
+    // Договор банкета в PDF (§5.14)
+    Route::get('/events/{event}/contract', \App\Http\Controllers\Api\ContractController::class);
+
+    // Панель владельца: сеть → ресторан → зал → банкет
+    Route::get('/owner/summary', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'summary']);
+    Route::get('/owner/halls', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'halls']);
+    Route::get('/owner/menus', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'menus']);
+    Route::get('/owner/margin-trend', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'marginTrend']);
+    Route::get('/owner/lead-sources', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'leadSources']);
+    Route::get('/owner/ingredient-prices', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'ingredientPrices']);
+    Route::get('/owner/receivables', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'receivables']);
 
     // Restaurants admin
     Route::get('/restaurants', [RestaurantAdminController::class, 'index']);

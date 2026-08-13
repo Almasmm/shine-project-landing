@@ -74,8 +74,139 @@ class ExportController extends Controller
             'events' => $this->events($request),
             'purchases' => $this->purchases($request),
             'write-offs' => $this->writeOffs($request),
+            'banquet-reports' => $this->banquetReports($request),
+            'waiter-payouts' => $this->waiterPayouts($request),
+            'purchase-list' => $this->purchaseList($request),
             default => abort(404, 'Неизвестный набор данных для экспорта.'),
         };
+    }
+
+    /** Лист закупки (§8): потребность банкетов периода минус остатки склада. */
+    private function purchaseList(Request $request): StreamedResponse
+    {
+        Gate::authorize('view-inventory');
+
+        $data = $request->validate([
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'date_from' => ['required', 'date'],
+            'date_to' => ['required', 'date', 'after_or_equal:date_from'],
+        ]);
+
+        $warehouse = \App\Models\Warehouse::where('company_id', $request->user()->company_id)
+            ->findOrFail($data['warehouse_id']);
+        if ($warehouse->restaurant_id) {
+            $this->assertRestaurantAccess($request, $warehouse->restaurant_id);
+        }
+
+        $list = app(\App\Services\BanquetCostService::class)
+            ->purchaseList($request->user()->company_id, $warehouse, $data['date_from'], $data['date_to']);
+
+        $rows = $list['rows']->map(fn ($r) => [
+            $r['name'],
+            $r['sku'],
+            $r['unit'].($r['units_per_package'] ? ' ('.($r['package_name'] ?: 'упак').' = '.$r['units_per_package'].')' : ''),
+            $r['demand'],
+            $r['stock'],
+            $r['shortfall'],
+            $r['avg_price'],
+            $r['estimated_cost'],
+        ])->all();
+
+        return Csv::stream(
+            sprintf('purchase-list_%s_%s.csv', $data['date_from'], $data['date_to']),
+            ['Продукт', 'Артикул', 'Ед. (упаковка)', 'Потребность', 'Остаток', 'Дефицит', 'Средняя цена, ₸', 'Оценка закупки, ₸'],
+            $rows
+        );
+    }
+
+    /* -------------------------------------------------- Банкетный контур ---- */
+
+    /** Отчеты банкетов (§8): gross и net по каждому событию периода. */
+    private function banquetReports(Request $request): StreamedResponse
+    {
+        Gate::authorize('view-reports');
+        $ids = $this->restaurantScope($request);
+        $period = Period::fromRequest($request);
+
+        $query = \App\Models\BanquetReport::with(['booking.customer:id,name', 'booking:id,public_id,date,event_type,seats,podium_seats,customer_id', 'restaurant:id,name'])
+            ->where('company_id', $request->user()->company_id)
+            ->whereIn('restaurant_id', $ids)
+            ->whereHas('booking', fn ($q) => $q->whereBetween('date', [$period->fromDate(), $period->toDate()]))
+            ->orderBy('id');
+
+        $statusLabels = ['DRAFT' => 'Черновик', 'SUBMITTED' => 'На утверждении', 'APPROVED' => 'Утвержден'];
+
+        $rows = function () use ($query, $statusLabels) {
+            foreach ($query->lazy(500) as $r) {
+                $cogs = (float) $r->cogs_actual > 0 ? (float) $r->cogs_actual : (float) $r->cogs_plan;
+                yield [
+                    $r->booking?->public_id,
+                    $r->booking?->date?->format('d.m.Y'),
+                    $r->restaurant?->name,
+                    $r->booking?->customer?->name,
+                    (int) ($r->booking?->seats + $r->booking?->podium_seats),
+                    (float) $r->revenue_menu,
+                    (float) $r->revenue_services,
+                    (float) $r->discount_total,
+                    (float) $r->penalties_total,
+                    (float) $r->revenue_total,
+                    $cogs,
+                    (float) $r->staff_cost,
+                    (float) $r->other_direct,
+                    (float) $r->allocated_fixed,
+                    (float) $r->gross_margin,
+                    (float) $r->net_profit,
+                    $statusLabels[$r->status] ?? $r->status,
+                ];
+            }
+        };
+
+        return Csv::stream(
+            $this->filename('banquet-reports', $period),
+            [
+                'Банкет', 'Дата', 'Ресторан', 'Клиент', 'Мест',
+                'Меню, ₸', 'Услуги, ₸', 'Скидка, ₸', 'Штрафы, ₸', 'Выручка, ₸',
+                'Себестоимость, ₸', 'Персонал, ₸', 'Прямые расходы, ₸', 'Аллокация фикс., ₸',
+                'Gross, ₸', 'Net, ₸', 'Статус',
+            ],
+            $rows
+        );
+    }
+
+    /** Ведомость официантов за месяц (§8): начислено и к выплате. */
+    private function waiterPayouts(Request $request): StreamedResponse
+    {
+        Gate::authorize('view-hr');
+        $ids = $this->restaurantScope($request);
+        $month = $request->query('month') ?: now()->format('Y-m');
+        [$from, $to] = [$month.'-01', date('Y-m-t', strtotime($month.'-01'))];
+
+        $rows = \App\Models\WaiterShift::join('event_bookings', 'event_bookings.id', '=', 'waiter_shifts.event_booking_id')
+            ->join('waiters', 'waiters.id', '=', 'waiter_shifts.waiter_id')
+            ->where('waiter_shifts.company_id', $request->user()->company_id)
+            ->whereIn('event_bookings.restaurant_id', $ids)
+            ->whereBetween('event_bookings.date', [$from, $to])
+            ->where('waiter_shifts.attendance', 'SHOWED')
+            ->selectRaw('waiters.name, waiters.phone,
+                COUNT(*) as shifts,
+                SUM(waiter_shifts.tables_assigned) as tables,
+                SUM(waiter_shifts.bonus) as bonus,
+                SUM(waiter_shifts.penalty) as penalty,
+                SUM(waiter_shifts.payment) as total,
+                SUM(CASE WHEN waiter_shifts.paid_at IS NULL THEN waiter_shifts.payment ELSE 0 END) as unpaid')
+            ->groupBy('waiters.id', 'waiters.name', 'waiters.phone')
+            ->orderBy('waiters.name')
+            ->get()
+            ->map(fn ($r) => [
+                $r->name, $r->phone, (int) $r->shifts, (int) $r->tables,
+                (float) $r->bonus, (float) $r->penalty, (float) $r->total, (float) $r->unpaid,
+            ])->all();
+
+        return Csv::stream(
+            'waiter-payouts-'.$month.'.csv',
+            ['Официант', 'Телефон', 'Смен', 'Столов', 'Премии, ₸', 'Штрафы, ₸', 'Начислено, ₸', 'К выплате, ₸'],
+            $rows
+        );
     }
 
     /* ------------------------------------------------------------- Reports --- */

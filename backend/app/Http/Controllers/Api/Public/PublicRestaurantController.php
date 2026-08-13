@@ -53,23 +53,31 @@ class PublicRestaurantController extends Controller
                 'minimum_guests' => $s->minimum_guests,
                 'image' => $s->image,
             ]),
-            'menu' => \App\Models\MenuItem::with('category:id,name,sort_order')
+            // Банкетные пакеты (§6.1): цена за место и состав дастархана
+            // по категориям; отмечено, что приносит клиент.
+            'banquet_menus' => \App\Models\BanquetMenu::with(['currentVersion.items.menuItem.category:id,name,sort_order'])
                 ->where('restaurant_id', $restaurant->id)
                 ->where('is_active', true)
-                ->orderBy('name')
+                ->orderBy('sort_order')->orderBy('name')
                 ->get()
-                ->groupBy(fn ($i) => $i->category?->name ?? 'Блюда')
-                ->map(fn ($items, $category) => [
-                    'category' => $category,
-                    'sort' => $items->first()->category?->sort_order ?? 99,
-                    'items' => $items->map(fn ($i) => [
-                        'id' => $i->id,
-                        'name' => $i->name,
-                        'description' => $i->description,
-                        'price' => (float) $i->price,
-                        'image' => $i->image,
-                    ])->values(),
-                ])->sortBy('sort')->values(),
+                ->filter(fn ($m) => $m->currentVersion)
+                ->map(fn ($m) => [
+                    'id' => $m->id,
+                    'name' => $m->name,
+                    'description' => $m->description,
+                    'price_per_seat' => (float) $m->currentVersion->price_per_seat,
+                    'categories' => $m->currentVersion->items
+                        ->groupBy(fn ($i) => $i->menuItem?->category?->name ?? 'Блюда')
+                        ->map(fn ($items, $category) => [
+                            'category' => $category,
+                            'sort' => $items->first()->menuItem?->category?->sort_order ?? 99,
+                            'items' => $items->map(fn ($i) => [
+                                'name' => $i->menuItem?->name,
+                                'plates_per_table' => $i->plates_per_table,
+                                'provided_by' => $i->provided_by,
+                            ])->values(),
+                        ])->sortBy('sort')->values(),
+                ])->values(),
         ]]);
     }
 
@@ -79,7 +87,8 @@ class PublicRestaurantController extends Controller
 
         $data = $request->validate([
             'date' => ['required', 'date', 'after_or_equal:today'],
-            'duration' => ['required', 'integer', 'min:2', 'max:8'],
+            // Часы с шагом 0.5: Ас длится 2–3 часа, банкет — до 6–8.
+            'duration' => ['required', 'numeric', 'min:1', 'max:8', 'multiple_of:0.5'],
             'event_space_id' => ['nullable', 'integer'],
         ]);
 
@@ -95,7 +104,7 @@ class PublicRestaurantController extends Controller
             'data' => $availability->slotsFor(
                 $restaurant,
                 $data['date'],
-                (int) $data['duration'],
+                (int) round((float) $data['duration'] * 60),
                 $data['event_space_id'] ?? null,
             ),
         ]);

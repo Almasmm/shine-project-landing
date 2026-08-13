@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Pencil, Archive } from 'lucide-react'
@@ -70,7 +71,7 @@ export default function Employees() {
           <Input placeholder="Поиск по имени или телефону..." className="max-w-xs" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
           <Select className="max-w-[220px]" value={position} onChange={(e) => { setPosition(e.target.value); setPage(1) }}>
             <option value="">Все должности</option>
-            {Object.entries(POSITIONS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {Object.entries(POSITIONS).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
           </Select>
         </div>
 
@@ -196,7 +197,7 @@ function EmployeeModal({ modal, onClose }) {
         <div className="grid grid-cols-2 gap-4">
           <Field label="Должность" required>
             <Select value={form.position} onChange={(e) => set({ position: e.target.value })}>
-              {Object.entries(POSITIONS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {Object.entries(POSITIONS).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
             </Select>
           </Field>
           <Field label="Ресторан">
@@ -231,7 +232,7 @@ function EmployeeModal({ modal, onClose }) {
         </div>
         <Field label="Статус">
           <Select value={form.status} onChange={(e) => set({ status: e.target.value })}>
-            {Object.entries(STATUS).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
+            {Object.entries(STATUS).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
           </Select>
         </Field>
         <div className="flex justify-end gap-3 pt-2">

@@ -162,10 +162,6 @@ class InventoryController extends Controller
 
     private function assertRestaurantAccessForInventory(Request $request, int $restaurantId): void
     {
-        // WAREHOUSE_MANAGER works with all company warehouses; managers only theirs.
-        if ($request->user()->role === 'WAREHOUSE_MANAGER') {
-            return;
-        }
         $this->assertRestaurantAccess($request, $restaurantId);
     }
 
@@ -180,6 +176,9 @@ class InventoryController extends Controller
             'avg_price' => ['nullable', 'numeric', 'min:0'],
             'preferred_supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'is_active' => ['nullable', 'boolean'],
+            // Упаковка (§5.6.7): «ящик» = N базовых единиц.
+            'package_name' => ['nullable', 'string', 'max:40'],
+            'units_per_package' => ['nullable', 'numeric', 'min:0.001'],
         ]);
     }
 }

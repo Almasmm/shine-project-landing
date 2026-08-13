@@ -16,24 +16,52 @@ export const CHART_COLORS = {
 export const SERIES = ['#c9821f', '#3a6fbf', '#1f8a5f', '#c04a3a']
 
 export const EVENT_TYPES = {
-  BIRTHDAY: 'День рождения',
   WEDDING: 'Свадьба',
+  ANNIVERSARY: 'Юбилей',
+  KUDALYK: 'Кудалык',
+  AS: 'Ас (поминальный)',
+  BIRTHDAY: 'День рождения',
   CORPORATE: 'Корпоратив',
   BANQUET: 'Банкет',
   BUSINESS_DINNER: 'Деловой ужин',
   PRIVATE_DINNER: 'Частный ужин',
   PRESENTATION: 'Презентация',
-  ANNIVERSARY: 'Юбилей',
   OTHER: 'Другое',
 }
 
+// Стадии лида → CONFIRMED только через депозит → проведено/отменено.
 export const EVENT_STATUSES = {
   NEW: { label: 'Новая', tone: 'blue' },
   CONTACTED: { label: 'Связались', tone: 'gold' },
-  NEGOTIATION: { label: 'Переговоры', tone: 'gold' },
-  CONFIRMED: { label: 'Подтверждено', tone: 'green' },
-  COMPLETED: { label: 'Завершено', tone: 'neutral' },
+  VISITED: { label: 'Визит в зал', tone: 'gold' },
+  AGREED: { label: 'Согласовано', tone: 'gold' },
+  CONFIRMED: { label: 'Депозит получен', tone: 'green' },
+  COMPLETED: { label: 'Проведено', tone: 'neutral' },
   CANCELLED: { label: 'Отменено', tone: 'red' },
+  LOST: { label: 'Потерян', tone: 'neutral' },
+}
+
+export const EVENT_SOURCES = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  '2gis': '2GIS',
+  referral: 'Рекомендация',
+  returning: 'Постоянный клиент',
+  website: 'Сайт',
+  phone: 'Звонок',
+  other: 'Другое',
+}
+
+export const PAYMENT_PHASES = {
+  deposit: 'Депозит',
+  purchasing: 'Закупочный платеж',
+  final: 'Финальный платеж',
+  refund: 'Возврат',
+}
+
+export const PAYMENT_METHODS = {
+  cash: 'Наличные',
+  card: 'Терминал',
 }
 
 export const BOOKING_OPTIONS = {

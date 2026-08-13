@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Banknote } from 'lucide-react'
@@ -251,7 +252,7 @@ function ShiftDetail({ id, onClose }) {
               </Field>
               <Field label="Причина">
                 <Select value={moveForm.reason} onChange={(e) => setMoveForm((f) => ({ ...f, reason: e.target.value }))}>
-                  {Object.entries(MOVE_REASONS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {Object.entries(MOVE_REASONS).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
                 </Select>
               </Field>
               <Field label="Сумма, ₸">

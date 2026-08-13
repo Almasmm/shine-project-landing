@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Trash2, Receipt } from 'lucide-react'
@@ -46,7 +47,7 @@ export default function OrdersTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Select className="max-w-[220px] bg-white" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
           <option value="">Все статусы</option>
-          {Object.entries(ORDER_STATUS).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
+          {Object.entries(ORDER_STATUS).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
         </Select>
         <Button variant="gold" onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" /> Новый чек
@@ -312,7 +313,7 @@ function OrderDetail({ id, onClose }) {
             {payments.map((p, idx) => (
               <div key={idx} className="flex items-center gap-2.5">
                 <Select className="w-48" value={p.method} onChange={(e) => setPayments((arr) => arr.map((x, i) => (i === idx ? { ...x, method: e.target.value } : x)))}>
-                  {Object.entries(PAY_METHODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {Object.entries(PAY_METHODS).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
                 </Select>
                 <Input type="number" min="0" step="0.01" placeholder="Сумма, ₸" value={p.amount} onChange={(e) => setPayments((arr) => arr.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} />
                 <button onClick={() => setPayments((arr) => arr.filter((_, i) => i !== idx))} disabled={payments.length === 1} className="cursor-pointer rounded-lg p-2 text-stone hover:text-loss disabled:opacity-40">

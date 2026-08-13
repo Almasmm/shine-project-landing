@@ -44,6 +44,36 @@ class PurchaseOrderController extends Controller
         return response()->json(['data' => $purchase->load(['supplier', 'warehouse.restaurant:id,name', 'items.product:id,name,sku,unit'])]);
     }
 
+    /**
+     * Предложенный лист закупки (§5.6.1): суммарная плановая потребность
+     * подтвержденных банкетов периода минус текущий остаток склада.
+     * Расчет — черновик: администратор правит список и сам создает заказ.
+     */
+    public function suggested(Request $request, \App\Services\BanquetCostService $costs): JsonResponse
+    {
+        Gate::authorize('view-inventory');
+
+        $data = $request->validate([
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'date_from' => ['required', 'date'],
+            'date_to' => ['required', 'date', 'after_or_equal:date_from'],
+        ]);
+
+        $warehouse = \App\Models\Warehouse::where('company_id', $request->user()->company_id)
+            ->findOrFail($data['warehouse_id']);
+        if ($warehouse->restaurant_id) {
+            $this->assertRestaurantAccess($request, $warehouse->restaurant_id);
+        }
+
+        $list = $costs->purchaseList($request->user()->company_id, $warehouse, $data['date_from'], $data['date_to']);
+
+        return response()->json(['data' => [
+            'bookings' => $list['bookings']->map(fn ($b) => ['id' => $b->id, 'public_id' => $b->public_id, 'date' => $b->date->toDateString(), 'seats' => $b->seatsTotal()])->values(),
+            'rows' => $list['rows'],
+            'totals' => $list['totals'],
+        ]]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         Gate::authorize('manage-inventory');

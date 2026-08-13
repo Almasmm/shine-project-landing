@@ -28,8 +28,8 @@ class PeopleSeeder extends Seeder
             'RESTAURANT_MANAGER' => [550000, 750000, 1],
             'CHEF' => [700000, 950000, 1],
             'SOUS_CHEF' => [450000, 550000, 1],
+            // Официанты — не штат: сдельная оплата за стол через waiter_shifts.
             'COOK' => [280000, 380000, 3],
-            'WAITER' => [200000, 280000, 4],
             'BARTENDER' => [250000, 330000, 1],
             'CASHIER' => [220000, 260000, 1],
             'HOSTESS' => [200000, 250000, 1],

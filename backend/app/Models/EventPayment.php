@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EventPayment extends Model
 {
+    /** Фазы: deposit | purchasing | final | refund. Метод: cash | card. */
     protected $fillable = [
-        'company_id', 'event_booking_id', 'type', 'amount', 'account_id',
+        'company_id', 'event_booking_id', 'type', 'amount', 'method', 'account_id',
         'date', 'transaction_id', 'created_by',
     ];
 

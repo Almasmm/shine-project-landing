@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
@@ -27,8 +28,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-[30px] font-medium text-espresso">Настройки</h1>
-        <p className="mt-1 text-[13.5px] text-stone">Компания, доступы и системный журнал</p>
+        <h1 className="font-serif text-[30px] font-medium text-espresso">{tr('Настройки')}</h1>
+        <p className="mt-1 text-[13.5px] text-stone">{tr('Компания, доступы и системный журнал')}</p>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -102,9 +103,46 @@ function CompanyTab({ canManage }) {
             <Input value={f.address || ''} onChange={(e) => setForm({ ...f, address: e.target.value })} disabled={!canManage} />
           </Field>
         </div>
+        {/* Банкетные параметры (§5.1, §5.9, §5.10): «настраиваемое» из спеки */}
+        <div className="border-t border-espresso/8 pt-4">
+          <p className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-walnut">{tr('Банкетные параметры')}</p>
+          <p className="mb-4 text-[12px] text-mist">
+            Правила, на которые опирается календарь, скидки и отчеты. Изменения попадают в аудит-лог.
+          </p>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Перерыв между событиями зала, мин" error={errors['settings.booking_gap_minutes']?.[0]}
+              hint="Минимум 30. Календарь блокирует пересечения с учетом перерыва.">
+              <Input type="number" min="30" max="240" step="30" disabled={!canManage}
+                value={f.settings?.booking_gap_minutes ?? 60}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, booking_gap_minutes: Number(e.target.value) || 60 } })} />
+            </Field>
+            <Field label="Порог скидки, %" error={errors['settings.discount_approval_percent']?.[0]}
+              hint="Скидка выше порога — только владелец.">
+              <Input type="number" min="0" max="100" disabled={!canManage}
+                value={f.settings?.discount_approval_percent ?? 10}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, discount_approval_percent: Number(e.target.value) || 0 } })} />
+            </Field>
+            <Field label="Порог одобрения расхода, ₸" error={errors['settings.expense_approval_threshold']?.[0]}
+              hint="Расход администратора выше — через одобрение владельца.">
+              <Input type="number" min="0" step="10000" disabled={!canManage}
+                value={f.settings?.expense_approval_threshold ?? 500000}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, expense_approval_threshold: Number(e.target.value) || 0 } })} />
+            </Field>
+            <Field label="Аллокация фиксированных затрат" error={errors['settings.allocation_method']?.[0]}
+              hint="Как делить аренду/ФОТ/коммуналку между банкетами месяца.">
+              <Select disabled={!canManage}
+                value={f.settings?.allocation_method || 'per_banquet'}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, allocation_method: e.target.value } })}>
+                <option value="per_banquet">{tr('Поровну между банкетами')}</option>
+                <option value="revenue_share">{tr('Пропорционально выручке')}</option>
+              </Select>
+            </Field>
+          </div>
+        </div>
+
         {canManage && (
           <div className="flex justify-end">
-            <Button variant="gold" loading={save.isPending} onClick={() => save.mutate()}>Сохранить</Button>
+            <Button variant="gold" loading={save.isPending} onClick={() => save.mutate()}>{tr('Сохранить')}</Button>
           </div>
         )}
       </div>
@@ -147,7 +185,7 @@ function UsersTab() {
     <>
       <Card>
         <CardHeader
-          title="Пользователи системы"
+          title={tr('Пользователи системы')}
           subtitle="Роли определяют доступ к модулям; менеджеры видят только назначенные рестораны"
           action={
             <Button variant="gold" size="sm" onClick={() => setModal({ mode: 'create' })}>
@@ -161,10 +199,10 @@ function UsersTab() {
           <Table>
             <thead>
               <tr>
-                <Th>Пользователь</Th>
-                <Th>Роль</Th>
-                <Th>Рестораны</Th>
-                <Th>Статус</Th>
+                <Th>{tr('Пользователь')}</Th>
+                <Th>{tr('Роль')}</Th>
+                <Th>{tr('Рестораны')}</Th>
+                <Th>{tr('Статус')}</Th>
                 <Th />
               </tr>
             </thead>
@@ -203,7 +241,7 @@ function UsersTab() {
 
       {/* Role reference */}
       <Card className="p-6">
-        <p className="mb-4 text-[13px] font-semibold uppercase tracking-wider text-walnut">Права ролей</p>
+        <p className="mb-4 text-[13px] font-semibold uppercase tracking-wider text-walnut">{tr('Права ролей')}</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {(roles || []).map((r) => (
             <div key={r.value} className="rounded-xl bg-cream p-4">
@@ -218,7 +256,7 @@ function UsersTab() {
       <ConfirmDialog
         open={Boolean(confirmDelete)}
         onOpenChange={() => setConfirmDelete(null)}
-        title="Деактивировать пользователя?"
+        title={tr('Деактивировать пользователя?')}
         description={`${confirmDelete?.name} потеряет доступ к системе.`}
         confirmLabel="Деактивировать"
         danger
@@ -286,7 +324,7 @@ function UserModal({ modal, roles, onClose }) {
           </Field>
           <Field label="Роль" error={errors.role?.[0]} required>
             <Select value={form.role} onChange={(e) => set({ role: e.target.value })}>
-              {roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              {roles.map((r) => <option key={r.value} value={r.value}>{tr(r.label)}</option>)}
             </Select>
           </Field>
         </div>
@@ -335,7 +373,7 @@ function UserModal({ modal, roles, onClose }) {
         )}
 
         <div className="flex justify-end gap-3 pt-2">
-          <Button variant="outline" onClick={onClose}>Отмена</Button>
+          <Button variant="outline" onClick={onClose}>{tr('Отмена')}</Button>
           <Button variant="gold" loading={save.isPending} onClick={() => save.mutate()}>
             {isEdit ? 'Сохранить' : 'Создать'}
           </Button>
@@ -365,11 +403,11 @@ function MessagesTab() {
 
   return (
     <Card>
-      <CardHeader title="Обращения с сайта" subtitle="Сообщения из публичной контактной формы" />
+      <CardHeader title={tr('Обращения с сайта')} subtitle="Сообщения из публичной контактной формы" />
       {isLoading ? (
         <LoadingState rows={5} />
       ) : !data?.data?.length ? (
-        <EmptyState title="Обращений нет" />
+        <EmptyState title={tr('Обращений нет')} />
       ) : (
         <>
           <div className="divide-y divide-espresso/6">
@@ -384,9 +422,9 @@ function MessagesTab() {
                   <p className="mt-1.5 text-[13.5px] leading-relaxed text-walnut/90">{m.message}</p>
                 </div>
                 {m.status === 'NEW' ? (
-                  <Button size="sm" variant="outline" onClick={() => markProcessed.mutate(m.id)}>Обработано</Button>
+                  <Button size="sm" variant="outline" onClick={() => markProcessed.mutate(m.id)}>{tr('Обработано')}</Button>
                 ) : (
-                  <Badge tone="green">Обработано</Badge>
+                  <Badge tone="green">{tr('Обработано')}</Badge>
                 )}
               </div>
             ))}
@@ -409,21 +447,21 @@ function AuditTab() {
 
   return (
     <Card>
-      <CardHeader title="Журнал аудита" subtitle="Важные действия пользователей в системе" />
+      <CardHeader title={tr('Журнал аудита')} subtitle="Важные действия пользователей в системе" />
       {isLoading ? (
         <LoadingState rows={8} />
       ) : !data?.data?.length ? (
-        <EmptyState title="Записей нет" />
+        <EmptyState title={tr('Записей нет')} />
       ) : (
         <>
           <Table>
             <thead>
               <tr>
-                <Th>Время</Th>
-                <Th>Пользователь</Th>
-                <Th>Действие</Th>
-                <Th>Объект</Th>
-                <Th>Изменения</Th>
+                <Th>{tr('Время')}</Th>
+                <Th>{tr('Пользователь')}</Th>
+                <Th>{tr('Действие')}</Th>
+                <Th>{tr('Объект')}</Th>
+                <Th>{tr('Изменения')}</Th>
               </tr>
             </thead>
             <tbody>

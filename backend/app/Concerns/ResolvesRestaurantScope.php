@@ -15,11 +15,7 @@ trait ResolvesRestaurantScope
     {
         $user = $request->user();
 
-        // Warehouse managers work with every warehouse of the company,
-        // so inventory-related listings must not be cut to assigned restaurants.
-        $allowed = $user->role === 'WAREHOUSE_MANAGER'
-            ? \App\Models\Restaurant::where('company_id', $user->company_id)->pluck('id')->all()
-            : $user->allowedRestaurantIds();
+        $allowed = $user->allowedRestaurantIds();
 
         $requested = $request->query('restaurant_id');
 

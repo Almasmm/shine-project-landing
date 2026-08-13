@@ -7,9 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RecipeItem extends Model
 {
-    protected $fillable = ['menu_item_id', 'product_id', 'quantity', 'gross_quantity', 'waste_percent'];
+    // §7: нормы вводятся как фактический расход — без коэффициентов потерь.
+    protected $fillable = ['menu_item_id', 'product_id', 'quantity'];
 
-    protected $casts = ['quantity' => 'decimal:4', 'gross_quantity' => 'decimal:4', 'waste_percent' => 'decimal:2'];
+    protected $casts = ['quantity' => 'decimal:4'];
 
     public function menuItem(): BelongsTo
     {

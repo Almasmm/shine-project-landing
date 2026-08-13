@@ -79,6 +79,13 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Мобильная верстка: grid без базового grid-cols-* (только sm:/xl:-варианты)
+   растягивал неявный трек по содержимому (широкие таблицы) и ломал страницу
+   горизонтальным скроллом. Неявные колонки не шире контейнера. */
+.grid {
+  grid-auto-columns: minmax(0, 1fr);
+}
+
 body {
   font-family: var(--font-body);
   background-color: var(--color-ivory);

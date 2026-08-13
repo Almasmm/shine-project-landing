@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Trash2, Eye } from 'lucide-react'
@@ -92,7 +93,7 @@ export default function WriteOffs() {
         <div className="flex flex-wrap gap-3 px-6 pb-2 pt-5">
           <Select className="max-w-[220px]" value={reason} onChange={(e) => { setReason(e.target.value); setPage(1) }}>
             <option value="">Все причины</option>
-            {Object.entries(REASONS).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
+            {Object.entries(REASONS).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
           </Select>
         </div>
 
@@ -159,7 +160,7 @@ function WriteOffModal({ onClose }) {
   const [form, setForm] = useState({
     warehouse_id: '',
     reason: 'SPOILAGE',
-    date: new Date().toISOString().slice(0, 10),
+    date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
     comment: '',
   })
   const [items, setItems] = useState([{ product_id: '', quantity: '' }])
@@ -198,7 +199,7 @@ function WriteOffModal({ onClose }) {
           </Field>
           <Field label="Причина" required>
             <Select value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}>
-              {Object.entries(REASONS).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
+              {Object.entries(REASONS).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
             </Select>
           </Field>
           <Field label="Дата" required>

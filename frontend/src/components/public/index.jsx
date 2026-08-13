@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Plus, Minus } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/lib/i18n'
 
 /*
  * Shared building blocks of the public site (landing + per-restaurant pages).
@@ -18,13 +19,16 @@ export const CREAM = '#FAF8F3'
 export const LINEN = '#F5F0E8'
 
 export const CONTACTS = {
-  phone: '+7 (727) 000-00-00',
-  phoneHref: 'tel:+77270000000',
-  email: 'events@maison-group.example',
-  address: 'г. Алматы, пр. Аль-Фараби, 77/8',
+  phone: '+7 (7172) 00-00-00',
+  phoneHref: 'tel:+77172000000',
+  email: 'toi@toi-group.example',
+  address: 'г. Астана, пр. Мангилик Ел, 30',
   instagram: 'https://instagram.com/',
   facebook: 'https://facebook.com/',
 }
+
+/** Бренд сети — латиницей, одинаково в обоих языках. */
+export const BRAND = 'Toi Group'
 
 /** Unsplash URL helper — one place to tune quality/width. */
 export const img = (id, w = 1600) =>
@@ -185,6 +189,7 @@ export function Reveal({ children, className, delay = 0 }) {
 
 /* ---------------------------------------------------------------- Footer --- */
 export function Footer() {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [subscribed, setSubscribed] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -194,7 +199,7 @@ export function Footer() {
       api.post('/public/contact', {
         name: 'Подписка на рассылку',
         email,
-        message: `Прошу добавить ${email} в список рассылки сезонных меню и событий.`,
+        message: `Прошу добавить ${email} в список рассылки анонсов и событий.`,
       }),
     onSuccess: () => setSubscribed(true),
   })
@@ -208,10 +213,10 @@ export function Footer() {
           {/* Brand */}
           <div>
             <p className="font-serif text-[22px] uppercase text-white" style={{ letterSpacing: '6px' }}>
-              Maison
+              {BRAND}
             </p>
             <p className="mt-4 text-[12.5px] font-light leading-relaxed text-[#F5F0E8]/55">
-              Три авторских ресторана и шесть залов для частных мероприятий в Алматы. Est. 2016.
+              {t('Три банкетных ресторана в Астане: Nur Hall, Diamond и Qurmet. Свадьбы, юбилеи, кудалык и Ас.')}
             </p>
             <div
               className="mt-5 flex justify-center gap-6 text-[11px] font-semibold uppercase tracking-[0.2em] md:justify-start"
@@ -229,33 +234,33 @@ export function Footer() {
           {/* Contacts */}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: GOLD }}>
-              Контакты
+              {t('Контакты')}
             </p>
             <div className="mt-5 space-y-2 text-[13px] font-light text-[#F5F0E8]/70">
-              <p>{CONTACTS.address}</p>
+              <p>{t('г. Астана, пр. Мангилик Ел, 30')}</p>
               <p>
                 <a href={CONTACTS.phoneHref} className="transition-colors hover:text-white">{CONTACTS.phone}</a>
               </p>
               <p>
                 <a href={`mailto:${CONTACTS.email}`} className="transition-colors hover:text-white">{CONTACTS.email}</a>
               </p>
-              <p className="pt-2 text-[12.5px] text-[#F5F0E8]/45">Вс–Чт 12:00–00:00 · Пт–Сб 12:00–02:00</p>
+              <p className="pt-2 text-[12.5px] text-[#F5F0E8]/45">{t('Ежедневно 10:00–24:00')}</p>
             </div>
           </div>
 
           {/* Newsletter */}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: GOLD }}>
-              Рассылка
+              {t('Рассылка')}
             </p>
             {subscribed ? (
               <p className="mt-5 text-[13px]" style={{ color: GOLD }}>
-                Спасибо! Вы в списке — ждите сезонные анонсы.
+                {t('Спасибо! Вы в списке — ждите анонсы.')}
               </p>
             ) : (
               <>
                 <p className="mt-5 text-[12.5px] font-light text-[#F5F0E8]/55">
-                  Анонсы сезонных меню, винных ужинов и событий группы.
+                  {t('Анонсы сезонных меню и событий сети.')}
                 </p>
                 <form
                   onSubmit={(e) => {
@@ -271,8 +276,8 @@ export function Footer() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ваш@email.com"
-                    aria-label="Email для рассылки"
+                    placeholder={t('ваш@email.com')}
+                    aria-label={t('Email для рассылки')}
                     className="min-w-0 flex-1 bg-transparent px-4 py-3 text-[13px] text-white outline-none placeholder:text-white/30"
                   />
                   <button
@@ -285,7 +290,7 @@ export function Footer() {
                   </button>
                 </form>
                 {touched && !valid && (
-                  <p className="mt-2 text-[12px] text-[#e08a8a]">Проверьте адрес почты</p>
+                  <p className="mt-2 text-[12px] text-[#e08a8a]">{t('Проверьте адрес почты')}</p>
                 )}
               </>
             )}
@@ -294,9 +299,9 @@ export function Footer() {
 
         <div className="mt-14 border-t pt-8 text-center" style={{ borderColor: '#ffffff14' }}>
           <p className="text-[11.5px] text-[#F5F0E8]/40">
-            © 2026 Maison Restaurant Group · Демо-проект, все рестораны вымышлены ·{' '}
+            © 2026 Toi Group Astana · {t('Демо-проект, все рестораны вымышлены')} ·{' '}
             <Link to="/login" className="transition-colors hover:text-[#F5F0E8]/70">
-              Вход для сотрудников
+              {t('Вход для сотрудников')}
             </Link>
           </p>
         </div>

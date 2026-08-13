@@ -31,16 +31,22 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Role-based module permissions. Backend is the source of truth.
-        Gate::define('view-finance', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'ACCOUNTANT', 'RESTAURANT_MANAGER']));
-        Gate::define('manage-finance', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'ACCOUNTANT']));
-        Gate::define('view-inventory', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'RESTAURANT_MANAGER', 'WAREHOUSE_MANAGER']));
-        Gate::define('manage-inventory', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'RESTAURANT_MANAGER', 'WAREHOUSE_MANAGER']));
-        Gate::define('view-events', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'RESTAURANT_MANAGER']));
-        Gate::define('manage-events', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'RESTAURANT_MANAGER']));
-        Gate::define('view-hr', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'ACCOUNTANT', 'RESTAURANT_MANAGER']));
-        Gate::define('manage-payroll', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'ACCOUNTANT']));
-        Gate::define('manage-users', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN']));
-        Gate::define('manage-restaurants', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN']));
-        Gate::define('view-reports', fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN', 'ACCOUNTANT', 'RESTAURANT_MANAGER']));
+        // OWNER — владелец сети; ADMIN — администратор ресторана (ведет весь
+        // расчет сам, поэтому видит финансы, закупочные цены и маржу).
+        $staff = fn (User $u) => in_array($u->role, ['OWNER', 'ADMIN']);
+
+        Gate::define('view-finance', $staff);
+        Gate::define('manage-finance', $staff);
+        Gate::define('view-inventory', $staff);
+        Gate::define('manage-inventory', $staff);
+        Gate::define('view-events', $staff);
+        Gate::define('manage-events', $staff);
+        Gate::define('view-hr', $staff);
+        Gate::define('manage-payroll', $staff);
+        Gate::define('view-reports', $staff);
+        Gate::define('manage-users', fn (User $u) => $u->isOwner());
+        Gate::define('manage-restaurants', fn (User $u) => $u->isOwner());
+        // Утверждение отчетов банкетов и скидок сверх порога — только владелец.
+        Gate::define('approve-reports', fn (User $u) => $u->isOwner());
     }
 }

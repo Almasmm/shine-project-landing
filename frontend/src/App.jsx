@@ -22,6 +22,11 @@ const Overview = lazy(() => import('@/pages/dashboard/Overview'))
 const RestaurantDashboard = lazy(() => import('@/pages/dashboard/RestaurantDashboard'))
 const RestaurantsAdmin = lazy(() => import('@/pages/dashboard/RestaurantsAdmin'))
 const EventsCrm = lazy(() => import('@/pages/dashboard/EventsCrm'))
+const BanquetMenus = lazy(() => import('@/pages/dashboard/BanquetMenus'))
+const BanquetReports = lazy(() => import('@/pages/dashboard/BanquetReports'))
+const Waiters = lazy(() => import('@/pages/dashboard/Waiters'))
+const OwnerPanel = lazy(() => import('@/pages/dashboard/OwnerPanel'))
+const Assets = lazy(() => import('@/pages/dashboard/Assets'))
 const Sales = lazy(() => import('@/pages/dashboard/Sales'))
 const Shifts = lazy(() => import('@/pages/dashboard/Shifts'))
 const Income = lazy(() => import('@/pages/dashboard/Income'))
@@ -115,6 +120,11 @@ export default function App() {
             <Route path="restaurants" element={<RestaurantsAdmin />} />
             <Route path="restaurants/:id" element={<RestaurantDashboard />} />
             <Route path="events" element={<EventsCrm />} />
+            <Route path="banquet-menus" element={<BanquetMenus />} />
+            <Route path="banquet-reports" element={<BanquetReports />} />
+            <Route path="waiters" element={<Waiters />} />
+            <Route path="owner" element={<OwnerPanel />} />
+            <Route path="assets" element={<Assets />} />
             <Route path="sales" element={<Sales />} />
             <Route path="shifts" element={<Shifts />} />
             <Route path="income" element={<Income />} />
