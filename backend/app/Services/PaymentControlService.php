@@ -59,9 +59,15 @@ class PaymentControlService
             $final = $booking->paidByPhase('final');
 
             $daysLeft = (int) $today->diffInDays(Carbon::parse($booking->date)->startOfDay(), false);
+            $fullyPaid = $invoice > 0 && $paid + 0.01 >= $invoice;
+
             $prepaymentTarget = round($invoice * $settings['prepayment_percent'] / 100, 2);
             $prepaymentReceived = round($deposit + $purchasing, 2);
-            $prepaymentGap = round(max($prepaymentTarget - $prepaymentReceived, 0), 2);
+            // Счет закрыт целиком — вопрос предоплаты снят, каким бы платежом
+            // клиент ни закрыл сумму.
+            $prepaymentGap = $fullyPaid
+                ? 0.0
+                : round(max($prepaymentTarget - $prepaymentReceived, 0), 2);
 
             $issuedCost = round((float) ($issued[$booking->id] ?? 0), 2);
             $purchaseStarted = $booking->purchase_done_at !== null || $issuedCost > 0;

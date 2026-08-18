@@ -77,11 +77,12 @@ class PaymentControlController extends Controller
         // Порядок работы администратора: сначала срочное, внутри срочного —
         // ближайшие банкеты, и только потом прошедшие (это уже дебиторка).
         $rank = ['critical' => 0, 'warning' => 1, 'ok' => 2, 'idle' => 3];
-        $rows = $rows->sortBy([
-            fn ($r) => $rank[$r['severity']] ?? 9,
-            fn ($r) => $r['days_left'] < 0 ? 1 : 0,
-            fn ($r) => $r['days_left'] < 0 ? -$r['days_left'] : $r['days_left'],
-        ])->values();
+        $rows = $rows->sortBy(fn ($r) => sprintf(
+            '%d-%d-%05d',
+            $rank[$r['severity']] ?? 9,
+            $r['days_left'] < 0 ? 1 : 0,          // будущие раньше прошедших
+            min(abs($r['days_left']), 99999),     // и внутри — ближайшие
+        ))->values();
 
         return response()->json([
             'data' => $rows,
