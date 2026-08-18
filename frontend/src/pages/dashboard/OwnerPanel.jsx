@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts'
@@ -6,7 +5,7 @@ import { TrendingDown, FileBarChart, AlertTriangle } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { Money } from '@/components/dashboard'
-import { Card, Table, Th, Td, Badge, LoadingState, ErrorState, EmptyState, Segmented } from '@/components/ui'
+import { Card, Table, Th, Td, Badge, LoadingState, ErrorState, EmptyState } from '@/components/ui'
 import { money } from '@/lib/format'
 import { cn, EVENT_SOURCES } from '@/lib/utils'
 import { useI18n, tr } from '@/lib/i18n'
@@ -22,26 +21,26 @@ const fmtMonth = (m) => {
   return ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'][Number(mm) - 1] + ' ' + y.slice(2)
 }
 
+const useOwnerQuery = (key, url, params, extra = {}) => useQuery({
+  queryKey: [key, params, extra],
+  queryFn: () => api.get(url, { params: { ...params, ...extra } }).then((r) => r.data.data),
+})
+
 export default function OwnerPanel() {
   const { t } = useI18n()
   const { params } = useFilters()
   const navigate = useNavigate()
 
-  const q = (key, url, extra = {}) => useQuery({
-    queryKey: [key, params, extra],
-    queryFn: () => api.get(url, { params: { ...params, ...extra } }).then((r) => r.data.data),
-  })
-
-  const summary = q('owner-summary', '/owner/summary')
+  const summary = useOwnerQuery('owner-summary', '/owner/summary', params)
   const trend = useQuery({
     queryKey: ['owner-trend', params.restaurant_id],
     queryFn: () => api.get('/owner/margin-trend', { params: { restaurant_id: params.restaurant_id, months: 12 } }).then((r) => r.data.data),
   })
-  const halls = q('owner-halls', '/owner/halls')
-  const menus = q('owner-menus', '/owner/menus')
-  const sources = q('owner-sources', '/owner/lead-sources')
-  const prices = q('owner-prices', '/owner/ingredient-prices')
-  const receivables = q('owner-receivables', '/owner/receivables')
+  const halls = useOwnerQuery('owner-halls', '/owner/halls', params)
+  const menus = useOwnerQuery('owner-menus', '/owner/menus', params)
+  const sources = useOwnerQuery('owner-sources', '/owner/lead-sources', params)
+  const prices = useOwnerQuery('owner-prices', '/owner/ingredient-prices', params)
+  const receivables = useOwnerQuery('owner-receivables', '/owner/receivables', params)
 
   if (summary.isError) return <ErrorState onRetry={summary.refetch} />
   if (summary.isLoading || !summary.data) return <Card><LoadingState rows={8} /></Card>

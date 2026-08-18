@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts'
-import { Award, AlertTriangle, ArrowUpDown, ArrowUpFromLine, ShoppingCart, Trash2, CalendarRange, HandCoins, ClipboardList, ChevronRight } from 'lucide-react'
+import { Award, AlertTriangle, ArrowUpDown, ArrowUpFromLine, ShoppingCart, Trash2, CalendarRange, HandCoins, ClipboardList, ChevronRight, CircleCheckBig, BarChart3, FileCheck2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
+import { useAuth } from '@/context/AuthContext'
 import { KpiCard, ChartCard, Money, PctChange, ChartTooltip } from '@/components/dashboard'
 import { Card, CardHeader, Table, Th, Td, Badge, ErrorState, Skeleton, Segmented } from '@/components/ui'
 import { money, pct, formatDateShort } from '@/lib/format'
@@ -14,6 +15,7 @@ import { CHART_COLORS, cn } from '@/lib/utils'
 
 export default function Overview() {
   const { params } = useFilters()
+  const { user } = useAuth()
   const [group, setGroup] = useState('day')
 
   const overview = useQuery({
@@ -53,20 +55,22 @@ export default function Overview() {
         </p>
       </div>
 
+      <WorkdayStart user={user} attention={attention.data || []} loading={attention.isLoading} />
+
       {/* KPI cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <KpiCard label="Выручка" value={cur?.revenue} previous={prev?.revenue} loading={overview.isLoading} />
+        <KpiCard label="Поступления" value={cur?.revenue} previous={prev?.revenue} loading={overview.isLoading} />
         <KpiCard label="Расходы" value={cur?.expenses} previous={prev?.expenses} invert loading={overview.isLoading} />
-        <KpiCard label="Валовая прибыль" value={cur?.gross_profit} previous={prev?.gross_profit} loading={overview.isLoading} />
         <KpiCard label="Чистая прибыль" value={cur?.net_profit} previous={prev?.net_profit} loading={overview.isLoading} />
         <KpiCard label="Денежный поток" value={cur?.cash_flow} previous={prev?.cash_flow} loading={overview.isLoading} />
-        <KpiCard label="Средний чек" value={cur?.average_check} previous={prev?.average_check} loading={overview.isLoading} />
+        <KpiCard label="Банкетов с оплатой" value={cur?.events} previous={prev?.events} format="number" loading={overview.isLoading} />
+        <KpiCard label="Средний банкет" value={cur?.average_check} previous={prev?.average_check} loading={overview.isLoading} />
       </div>
 
       {/* Main chart */}
       <ChartCard
-        title="Выручка и прибыль"
-        subtitle="Динамика ключевых показателей за период"
+        title="Поступления и расходы"
+        subtitle="Деньги по банкетам за выбранный период"
         loading={series.isLoading}
         height={360}
         action={
@@ -82,7 +86,7 @@ export default function Overview() {
           />
         }
       >
-        <ResponsiveContainer width="100%" height={340}>
+        {series.data?.length ? <ResponsiveContainer width="100%" height={340}>
           <ComposedChart data={series.data || []} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(43,33,26,0.07)" vertical={false} />
             <XAxis
@@ -102,22 +106,73 @@ export default function Overview() {
             />
             <Tooltip content={<ChartTooltip label="" />} labelFormatter={formatDateShort} />
             <Legend iconType="circle" iconSize={9} wrapperStyle={{ fontSize: 12.5, paddingTop: 8 }} />
-            <Bar dataKey="revenue" name="Выручка" fill={CHART_COLORS.gold} radius={[4, 4, 0, 0]} maxBarSize={26} fillOpacity={0.85} />
+            <Bar dataKey="revenue" name="Поступления" fill={CHART_COLORS.gold} radius={[4, 4, 0, 0]} maxBarSize={26} fillOpacity={0.85} />
             <Line dataKey="expenses" name="Расходы" stroke={CHART_COLORS.red} strokeWidth={2} dot={false} />
-            <Line dataKey="profit" name="Прибыль" stroke={CHART_COLORS.green} strokeWidth={2.5} dot={false} />
+            <Line dataKey="profit" name="Результат" stroke={CHART_COLORS.green} strokeWidth={2.5} dot={false} />
           </ComposedChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer> : (
+          <div className="flex h-[340px] flex-col items-center justify-center px-6 text-center">
+            <CalendarRange className="h-7 w-7 text-gold-dark/70" />
+            <p className="mt-3 text-[14px] font-medium text-espresso">За этот период движений пока нет</p>
+            <p className="mt-1 max-w-sm text-[12.5px] text-stone">Выберите другой период или зарегистрируйте оплату в карточке мероприятия.</p>
+            <Link to="/dashboard/events" className="mt-4 text-[12.5px] font-semibold text-gold-dark hover:text-espresso">Открыть мероприятия →</Link>
+          </div>
+        )}
       </ChartCard>
 
       {/* Needs attention + quick actions */}
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <AttentionCard query={attention} />
+        <div id="attention"><AttentionCard query={attention} /></div>
         <QuickActions />
       </div>
 
       {/* Restaurant performance */}
       <PerformanceTable query={performance} />
     </div>
+  )
+}
+
+function WorkdayStart({ user, attention, loading }) {
+  const isOwner = user?.role === 'OWNER'
+  const highCount = attention.filter((item) => item.severity === 'high').length
+  const firstName = user?.name?.trim().split(/\s+/)[0] || (isOwner ? 'владелец' : 'администратор')
+  const steps = isOwner
+    ? [
+        { to: '#attention', label: 'Сигналы сети', hint: loading ? 'Проверяем…' : highCount ? `${highCount} важных` : 'Критичных нет', icon: CircleCheckBig },
+        { to: '/dashboard/owner', label: 'Панель владельца', hint: 'Итоги и риски', icon: BarChart3 },
+        { to: '/dashboard/banquet-reports', label: 'Отчеты банкетов', hint: 'Проверка и утверждение', icon: FileCheck2 },
+      ]
+    : [
+        { to: '/dashboard/events', label: 'Новые заявки', hint: 'Связаться с клиентами', icon: CalendarRange },
+        { to: '/dashboard/events?view=calendar', label: 'Календарь залов', hint: 'Проверить ближайшие даты', icon: ClipboardList },
+        { to: '#attention', label: 'Что требует внимания', hint: loading ? 'Проверяем…' : `${attention.length} сигналов`, icon: CircleCheckBig },
+      ]
+
+  return (
+    <Card className="overflow-hidden border-gold/30 bg-gradient-to-r from-warn-soft/55 via-white to-white">
+      <div className="grid items-stretch xl:grid-cols-[1fr_2fr]">
+        <div className="border-b border-espresso/8 px-5 py-4 xl:border-b-0 xl:border-r">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gold-dark">Рабочий день</p>
+          <p className="mt-1 font-serif text-[20px] text-espresso">Добро пожаловать, {firstName}</p>
+          <p className="mt-1 text-[12.5px] leading-5 text-stone">
+            {isOwner ? 'Сначала риски и решения, затем подробная аналитика.' : 'Три шага, чтобы быстро войти в работу.'}
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-3">
+          {steps.map((step, index) => (
+            <Link key={step.label} to={step.to} className="group flex items-center gap-3 border-b border-espresso/8 px-5 py-4 transition-colors last:border-b-0 hover:bg-warn-soft/50 sm:border-b-0 sm:border-r sm:last:border-r-0">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-espresso text-[12px] font-semibold text-white transition-colors group-hover:bg-gold-dark">
+                {index + 1}
+              </span>
+              <div className="min-w-0">
+                <span className="flex items-center gap-1 text-[13px] font-semibold text-espresso">{step.label}<ChevronRight className="h-3.5 w-3.5 text-mist transition-transform group-hover:translate-x-0.5" /></span>
+                <span className="mt-0.5 block truncate text-[11.5px] text-stone">{step.hint}</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </Card>
   )
 }
 
@@ -147,7 +202,7 @@ function PerformanceTable({ query }) {
   return (
     <Card>
       <CardHeader
-        title="Показатели ресторанов"
+        title="Результаты ресторанов"
         subtitle="Нажмите на ресторан, чтобы открыть его детальную аналитику"
       />
       {query.isLoading ? (
@@ -159,12 +214,12 @@ function PerformanceTable({ query }) {
           <thead>
             <tr>
               <Th>Ресторан</Th>
-              <SortTh k="revenue" className="text-right">Выручка</SortTh>
+              <SortTh k="revenue" className="text-right">Поступления</SortTh>
               <SortTh k="expenses" className="text-right">Расходы</SortTh>
               <SortTh k="profit" className="text-right">Прибыль</SortTh>
               <SortTh k="margin" className="text-right">Маржа</SortTh>
-              <SortTh k="average_check" className="text-right">Ср. чек</SortTh>
-              <SortTh k="orders" className="text-right">Заказы</SortTh>
+              <SortTh k="average_check" className="text-right">Ср. банкет</SortTh>
+              <SortTh k="events" className="text-right">Банкеты</SortTh>
               <SortTh k="guests" className="text-right">Гости</SortTh>
               <SortTh k="trend" className="text-right">Тренд</SortTh>
             </tr>
@@ -195,7 +250,7 @@ function PerformanceTable({ query }) {
                 </Td>
                 <Td className="text-right tabular-nums">{pct(r.margin)}</Td>
                 <Td className="text-right"><Money value={r.average_check} compact={false} /></Td>
-                <Td className="text-right tabular-nums">{r.orders.toLocaleString('ru-RU')}</Td>
+                <Td className="text-right tabular-nums">{r.events.toLocaleString('ru-RU')}</Td>
                 <Td className="text-right tabular-nums">{r.guests.toLocaleString('ru-RU')}</Td>
                 <Td className="text-right"><PctChange value={r.trend} /></Td>
               </tr>
