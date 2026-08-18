@@ -32,10 +32,14 @@ class MenuItem extends Model
         return $this->hasMany(RecipeItem::class);
     }
 
+    /**
+     * Себестоимость порции. Норма вводится чистым весом, а ресторан платит
+     * за грязный: 800 г чистыми при 20% отхода — это 1 кг закупа (ТЗ, Блок 3).
+     */
     public function foodCost(): float
     {
         return (float) $this->recipeItems->sum(
-            fn ($item) => (float) $item->quantity * (float) ($item->product?->avg_price ?? 0)
+            fn (RecipeItem $item) => $item->grossQuantity() * (float) ($item->product?->avg_price ?? 0)
         );
     }
 }

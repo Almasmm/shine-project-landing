@@ -38,6 +38,13 @@ class SettingsController extends Controller
             'settings.expense_approval_threshold' => ['nullable', 'numeric', 'min:0'],            // §5.9: крупный расход — одобрение владельца
             'settings.allocation_method' => ['nullable', 'in:per_banquet,revenue_share'],         // §5.9: метод аллокации фиксированных
             'settings.service_charge_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
+            // Контроль задатков и предоплат (новое ТЗ): «за 2 недели до банкета
+            // администратору в красном цвете показывается напоминание».
+            'settings.min_deposit' => ['nullable', 'numeric', 'min:0'],                           // задаток 50 000 – 100 000 ₸
+            'settings.prepayment_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],         // 50% суммы на закуп
+            'settings.prepayment_days' => ['nullable', 'integer', 'min:1', 'max:60'],             // за сколько дней краснеет
+            'settings.service_fee_amount' => ['nullable', 'numeric', 'min:0'],                    // сервисный сбор 10 000 ₸
+            'settings.brand_tagline' => ['nullable', 'string', 'max:120'],                        // подпись под названием сети
         ]);
 
         if (array_key_exists('settings', $data)) {

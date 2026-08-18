@@ -86,7 +86,7 @@ export default function EventBookingPage({ embedded = false }) {
   const dateLocale = locale === 'kz' ? 'kk-KZ' : 'ru-RU'
 
   useEffect(() => {
-    if (!embedded) document.title = t('Организовать мероприятие — Toi Group')
+    if (!embedded) document.title = t('Организовать мероприятие — Shine project')
   }, [embedded, t])
 
   const [params] = useSearchParams()

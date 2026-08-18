@@ -122,6 +122,14 @@ class EventPaymentController extends Controller
                     'deposit' => (float) ($event->deposit ?? 0) + (float) $data['amount'],
                     'status' => in_array($event->status, EventBooking::LEAD_STATUSES) ? 'CONFIRMED' : $event->status,
                 ]);
+
+                $this->attachMandatoryServices($event);
+            }
+
+            // Закупочный платеж фиксирует количество гостей: дальше только вверх
+            // («ресторан на уменьшение количества гостей не идет», ТЗ, Этап 6).
+            if ($data['type'] === 'purchasing' && $event->guests_locked_at === null) {
+                $event->update(['guests_locked_at' => now()]);
             }
 
             return $payment;
@@ -133,6 +141,36 @@ class EventPaymentController extends Controller
         ]);
 
         return response()->json(['data' => $payment->load('account:id,name')], 201);
+    }
+
+    /**
+     * Обязательные услуги сети добавляются к брони автоматически при
+     * подтверждении — сервисный сбор 10 000 ₸ (ТЗ, Этап 7): «добавление
+     * обязательной услуги в меню — сервисный сбор — 10к. Смысл — заранее
+     * брать деньги с клиента на случай, если будет сломано имущество».
+     */
+    private function attachMandatoryServices(EventBooking $event): void
+    {
+        $mandatory = \App\Models\Service::where('company_id', $event->company_id)
+            ->where('is_active', true)
+            ->where('is_mandatory', true)
+            ->where(fn ($q) => $q->whereNull('restaurant_id')->orWhere('restaurant_id', $event->restaurant_id))
+            ->get();
+
+        foreach ($mandatory as $service) {
+            if ($event->services()->where('service_id', $service->id)->exists()) {
+                continue;
+            }
+
+            $event->services()->create([
+                'service_id' => $service->id,
+                'name' => $service->name,
+                'type' => $service->type,
+                'price' => $service->price,
+                'covers_damage' => (bool) $service->covers_damage,
+                'quantity' => 1,
+            ]);
+        }
     }
 
     /** Какая фаза допустима в каком статусе брони. */

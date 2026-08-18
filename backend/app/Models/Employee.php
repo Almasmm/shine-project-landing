@@ -11,9 +11,17 @@ class Employee extends Model
 {
     use SoftDeletes;
 
+    /**
+     * Штат банкетного ресторана по ТЗ §2.4: повар горячего цеха, повар
+     * холодного цеха, кулинар, посуда, техничка, раннер, аппаратщик —
+     * плюс административные должности и линейный персонал.
+     */
     public const POSITIONS = [
-        'GENERAL_MANAGER', 'RESTAURANT_MANAGER', 'CHEF', 'SOUS_CHEF', 'COOK', 'WAITER',
-        'BARTENDER', 'CASHIER', 'ACCOUNTANT', 'WAREHOUSE_MANAGER', 'HOSTESS', 'CLEANER', 'OTHER',
+        'OWNER', 'GENERAL_MANAGER', 'RESTAURANT_MANAGER',
+        'HOT_KITCHEN_COOK', 'COLD_KITCHEN_COOK', 'PASTRY_COOK', 'CHEF', 'SOUS_CHEF', 'COOK',
+        'DISHWASHER', 'CLEANER', 'RUNNER', 'SOUND_ENGINEER',
+        'WAITER', 'BARTENDER', 'CASHIER', 'ACCOUNTANT', 'WAREHOUSE_MANAGER',
+        'HOSTESS', 'SECURITY', 'YARD_KEEPER', 'DRIVER', 'OTHER',
     ];
 
     protected $fillable = [

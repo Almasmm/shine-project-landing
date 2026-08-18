@@ -10,6 +10,7 @@ import { KpiCard, ChartCard, Money, ChartTooltip } from '@/components/dashboard'
 import { Card, CardHeader, Badge, ErrorState, Skeleton } from '@/components/ui'
 import { money, pct, formatDate, formatTime, formatDateShort } from '@/lib/format'
 import { CHART_COLORS, EVENT_STATUSES, EVENT_TYPES } from '@/lib/utils'
+import EventSpacesCard from './EventSpacesCard'
 
 export default function RestaurantDashboard() {
   const { id } = useParams()
@@ -77,6 +78,9 @@ export default function RestaurantDashboard() {
           </Card>
         ))}
       </div>
+
+      {/* Залы и их потолки по типам мероприятий (§3 ТЗ) */}
+      <EventSpacesCard restaurantId={id} />
 
       <ChartCard title="Динамика выручки и прибыли" loading={isLoading} height={320}>
         <ResponsiveContainer width="100%" height={300}>

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { ChevronLeft, ChevronRight, List, CalendarDays, Users, Phone, Mail, Hourglass, Plus } from 'lucide-react'
 import { api, apiError } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
+import { useAuth } from '@/context/AuthContext'
 import { Money } from '@/components/dashboard'
 import { Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge, Pagination, LoadingState, EmptyState, ErrorState, Textarea, Segmented } from '@/components/ui'
 import ExportButton from '@/components/ExportButton'
@@ -863,6 +864,7 @@ function EventDetail({ id, onClose }) {
           <RelatedBookings ev={ev} onOpen={(rid) => { onClose(); setTimeout(() => window.dispatchEvent(new CustomEvent('open-booking', { detail: rid })), 50) }} />
           <ServicesBlock ev={ev} />
           <InvoiceSummary ev={ev} />
+          <RiskBlock ev={ev} />
           <PlanCost ev={ev} />
           <WaitersBlock ev={ev} />
           <ClientGoodsBlock ev={ev} />
@@ -1084,6 +1086,10 @@ function RelatedBookings({ ev, onOpen }) {
 function ServicesBlock({ ev }) {
   const qc = useQueryClient()
   const [serviceId, setServiceId] = useState('')
+  // «Фуршет иногда может идти как подарок для клиента. Продукты идут от
+  // ресторана, и тому, кто готовит, тоже платит ресторан» (§5.3 ТЗ).
+  const [isGift, setIsGift] = useState(false)
+  const [giftCost, setGiftCost] = useState('')
 
   const { data: catalog } = useQuery({
     queryKey: ['services', ev.restaurant_id],
@@ -1094,8 +1100,18 @@ function ServicesBlock({ ev }) {
   const invalidate = () => qc.invalidateQueries({ queryKey: ['event', ev.id] })
 
   const attach = useMutation({
-    mutationFn: () => api.post(`/events/${ev.id}/services`, { service_id: Number(serviceId) }),
-    onSuccess: () => { toast.success('Услуга добавлена, цена зафиксирована'); setServiceId(''); invalidate() },
+    mutationFn: () => api.post(`/events/${ev.id}/services`, {
+      service_id: Number(serviceId),
+      is_gift: isGift,
+      gift_cost: isGift ? Number(giftCost) || 0 : undefined,
+    }),
+    onSuccess: () => {
+      toast.success(isGift ? 'Услуга добавлена подарком — расход учтен в отчете' : 'Услуга добавлена, цена зафиксирована')
+      setServiceId('')
+      setIsGift(false)
+      setGiftCost('')
+      invalidate()
+    },
     onError: (e) => {
       const err = apiError(e)
       const first = err.errors && Object.values(err.errors)[0]
@@ -1137,6 +1153,23 @@ function ServicesBlock({ ev }) {
         </div>
       </div>
 
+      {serviceId && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-3 rounded-lg bg-cream/60 px-3 py-2 text-[12.5px]">
+          <label className="flex cursor-pointer items-center gap-2 text-walnut">
+            <input type="checkbox" className="h-4 w-4 cursor-pointer accent-[#C9A84C]"
+              checked={isGift} onChange={(e) => setIsGift(e.target.checked)} />
+            {tr('В подарок — клиент не платит')}
+          </label>
+          {isGift && (
+            <label className="flex items-center gap-2 text-walnut">
+              {tr('Расход ресторана, ₸')}
+              <Input type="number" min="0" step="1000" className="h-8 w-32 text-[12.5px]"
+                value={giftCost} onChange={(e) => setGiftCost(e.target.value)} placeholder="25000" />
+            </label>
+          )}
+        </div>
+      )}
+
       {(ev.service_lines || []).length > 0 && (
         <div className="mt-3 space-y-1.5">
           {ev.service_lines.map((s) => (
@@ -1146,6 +1179,12 @@ function ServicesBlock({ ev }) {
                 <span className="ml-1.5 text-[11.5px] text-mist">
                   {s.type === 'per_person' ? `${money(s.price)} × ${ev.seats_total} ${tr('мест')}` : s.type === 'percent' ? `${Number(s.price)}% ${tr('от счета')}` : ''}
                 </span>
+                {s.is_gift && (
+                  <Badge tone="gold" className="ml-2">
+                    {tr('подарок')} · {tr('расход')} {money(s.gift_cost)}
+                  </Badge>
+                )}
+                {s.covers_damage && <Badge tone="blue" className="ml-2">{tr('покрывает бой')}</Badge>}
               </span>
               <span className="font-medium tabular-nums"><Money value={s.total} compact={false} /></span>
               <button className="cursor-pointer rounded-md p-1 text-stone hover:bg-white hover:text-loss" title={tr('Снять услугу')}
@@ -1877,6 +1916,126 @@ function EventFinance({ event }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+
+/* --------------------------- Закуп и риск убытка (новое ТЗ, Этап 3) --------
+ * «Клиент дав только задаток просто исчез. Это уже косяк админа, так как он
+ * не взял сперва 50% от суммы банкета и сделал поспешный закуп. Это все
+ * детально должно отображаться в панеле.»
+ *
+ * Здесь администратор отмечает, что закуп сделан (с этого дня расходы
+ * невозвратны), а владелец — что убыток случился по вине администратора.
+ */
+function RiskBlock({ ev }) {
+  const qc = useQueryClient()
+  const { user } = useAuth()
+  const isOwner = user?.role === 'OWNER'
+  const [faultOpen, setFaultOpen] = useState(false)
+  const [note, setNote] = useState(ev.admin_fault_note || '')
+  const [loss, setLoss] = useState(ev.admin_fault_loss || '')
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['event', ev.id] })
+    qc.invalidateQueries({ queryKey: ['payment-control'] })
+  }
+
+  const markPurchase = useMutation({
+    mutationFn: () => api.post(`/events/${ev.id}/purchase-done`),
+    onSuccess: () => { toast.success('Закуп отмечен — расходы по банкету стали невозвратными'); invalidate() },
+    onError: (e) => toast.error(apiError(e).message),
+  })
+
+  const markFault = useMutation({
+    mutationFn: (payload) => api.post(`/events/${ev.id}/admin-fault`, payload),
+    onSuccess: () => { toast.success('Записано в журнал изменений'); setFaultOpen(false); invalidate() },
+    onError: (e) => toast.error(apiError(e).message),
+  })
+
+  // 50% суммы банкета — та планка, ниже которой закуп делать нельзя.
+  const target = Math.round((ev.invoice_total || 0) * 0.5)
+  const gap = Math.max(target - (ev.paid_total || 0), 0)
+  const atRisk = ev.purchase_done_at && gap > 0
+
+  return (
+    <div className={cn('rounded-xl border p-5', atRisk ? 'border-loss/40 bg-loss-soft/40' : 'border-espresso/10')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-walnut">{tr('Закуп и риск')}</p>
+          <p className="mt-0.5 text-[12px] text-mist">
+            {ev.purchase_done_at
+              ? `${tr('Закуп сделан')}: ${formatDate(ev.purchase_done_at)}`
+              : tr('Закуп по этому банкету еще не отмечен')}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!ev.purchase_done_at && (
+            <Button size="sm" variant="outline" loading={markPurchase.isPending} onClick={() => markPurchase.mutate()}>
+              {tr('Отметить закуп')}
+            </Button>
+          )}
+          {isOwner && (
+            <Button size="sm" variant={ev.admin_fault ? 'danger' : 'outline'} onClick={() => setFaultOpen(true)}>
+              {ev.admin_fault ? tr('Убыток зафиксирован') : tr('Убыток по вине админа')}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {gap > 0 && (
+        <p className={cn('mt-3 text-[12.5px] leading-snug', atRisk ? 'font-semibold text-loss' : 'text-stone')}>
+          {atRisk
+            ? `Закуп сделан, а от клиента не хватает ${money(gap)} до 50% суммы. Именно так ресторан и получает убыток.`
+            : `До 50% суммы банкета не хватает ${money(gap)} — закуп делать рано.`}
+        </p>
+      )}
+
+      {ev.admin_fault && (
+        <div className="mt-3 rounded-lg bg-white/70 px-3 py-2 text-[12.5px]">
+          <p className="font-semibold text-loss">{tr('Убыток')}: {money(ev.admin_fault_loss)}</p>
+          <p className="mt-0.5 text-stone">{ev.admin_fault_note}</p>
+        </div>
+      )}
+
+      <Dialog
+        open={faultOpen}
+        onOpenChange={setFaultOpen}
+        title="Убыток по вине администратора"
+        description="Закуп и подготовка сделаны без 50% предоплаты, клиент пропал. Запись попадет в отчет владельца и в журнал изменений."
+      >
+        <div className="space-y-4">
+          <Field label="Сумма убытка, ₸" hint="Невозвратные расходы: испорченные продукты, оформление, подготовка">
+            <Input type="number" min="0" step="1000" value={loss} onChange={(e) => setLoss(e.target.value)} />
+          </Field>
+          <Field label="Что произошло" required>
+            <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <div className="flex justify-between gap-2.5">
+            {ev.admin_fault && (
+              <Button
+                variant="ghost"
+                loading={markFault.isPending}
+                onClick={() => markFault.mutate({ admin_fault: false })}
+              >
+                Снять отметку
+              </Button>
+            )}
+            <div className="ml-auto flex gap-2.5">
+              <Button variant="outline" onClick={() => setFaultOpen(false)}>Отмена</Button>
+              <Button
+                variant="danger"
+                loading={markFault.isPending}
+                disabled={!note.trim()}
+                onClick={() => markFault.mutate({ admin_fault: true, note, loss: Number(loss) || 0 })}
+              >
+                Зафиксировать убыток
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Dialog>
     </div>
   )
 }

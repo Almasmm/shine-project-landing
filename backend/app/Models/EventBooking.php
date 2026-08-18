@@ -36,6 +36,9 @@ class EventBooking extends Model
         'guests', 'seats', 'podium_seats', 'price_per_seat', 'banquet_menu_version_id',
         'event_type', 'source',
         'related_group_id', 'options', 'comment', 'status', 'cancelled_reason',
+        // Убыток по вине администратора: закуп сделан без 50% предоплаты (ТЗ, Этап 3).
+        'admin_fault', 'admin_fault_note', 'admin_fault_loss', 'admin_fault_user_id',
+        'purchase_done_at', 'guests_locked_at',
         'estimated_budget', 'agreed_amount', 'discount_amount', 'discount_percent',
         'discount_reason', 'discount_by', 'deposit', 'final_amount',
         'manager_id', 'help_choose',
@@ -52,6 +55,10 @@ class EventBooking extends Model
         'discount_percent' => 'decimal:2',
         'deposit' => 'decimal:2',
         'final_amount' => 'decimal:2',
+        'admin_fault' => 'boolean',
+        'admin_fault_loss' => 'decimal:2',
+        'purchase_done_at' => 'date:Y-m-d',
+        'guests_locked_at' => 'datetime',
     ];
 
     public function restaurant(): BelongsTo
@@ -173,6 +180,43 @@ class EventBooking extends Model
     public function hasPurchasingPayment(): bool
     {
         return $this->payments()->where('type', 'purchasing')->exists();
+    }
+
+    /** Стоимость подарочных услуг (фуршет от ресторана) — расход банкета. */
+    public function giftCost(): float
+    {
+        return round($this->services->where('is_gift', true)->sum(fn (EventBookingService $s) => (float) $s->gift_cost), 2);
+    }
+
+    /**
+     * Сумма сервисного сбора, покрывающего бой имущества (ТЗ, Этап 7):
+     * «сервисный сбор — 10к, заранее брать денег с клиента на случай, если
+     * будет сломано какое-либо имущество ресторана. Не возвращается.
+     * А если сломано больше 10к, то после банкета с клиента берутся еще деньги».
+     */
+    public function damageCoverAmount(): float
+    {
+        return round(
+            $this->services
+                ->where('covers_damage', true)
+                ->sum(fn (EventBookingService $s) => $s->totalFor($this)),
+            2
+        );
+    }
+
+    /** Получено по конкретной фазе оплаты. */
+    public function paidByPhase(string $phase): float
+    {
+        return round((float) $this->payments->where('type', $phase)->sum('amount'), 2);
+    }
+
+    /** Наличные, полученные администратором, но не переданные владельцу. */
+    public function cashOnHand(): float
+    {
+        return round(
+            (float) $this->payments->filter(fn (EventPayment $p) => $p->isPendingHandover())->sum('amount'),
+            2
+        );
     }
 
     public static function generatePublicId(): string

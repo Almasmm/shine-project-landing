@@ -288,6 +288,33 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     // Договор банкета в PDF (§5.14)
     Route::get('/events/{event}/contract', \App\Http\Controllers\Api\ContractController::class);
 
+    // Панель задатков, предоплат и сумм банкетов (новое ТЗ):
+    // жесткие напоминания, наличные на руках, риск убытка по вине админа.
+    Route::get('/payment-control', [\App\Http\Controllers\Api\PaymentControlController::class, 'index']);
+    Route::get('/payment-control/cash-on-hand', [\App\Http\Controllers\Api\PaymentControlController::class, 'cashOnHand']);
+    Route::post('/payment-control/hand-over', [\App\Http\Controllers\Api\PaymentControlController::class, 'handOver']);
+    Route::post('/events/{event}/purchase-done', [\App\Http\Controllers\Api\PaymentControlController::class, 'markPurchaseDone']);
+    Route::post('/events/{event}/admin-fault', [\App\Http\Controllers\Api\PaymentControlController::class, 'markAdminFault']);
+    Route::get('/reports/admin-faults', [\App\Http\Controllers\Api\PaymentControlController::class, 'faultReport']);
+
+    // Задачи владельца администраторам ресторанов (новое ТЗ)
+    Route::get('/admin-tasks', [\App\Http\Controllers\Api\AdminTaskController::class, 'index']);
+    Route::get('/admin-tasks/assignees', [\App\Http\Controllers\Api\AdminTaskController::class, 'assignees']);
+    Route::post('/admin-tasks', [\App\Http\Controllers\Api\AdminTaskController::class, 'store']);
+    Route::put('/admin-tasks/{task}', [\App\Http\Controllers\Api\AdminTaskController::class, 'update']);
+    Route::delete('/admin-tasks/{task}', [\App\Http\Controllers\Api\AdminTaskController::class, 'destroy']);
+
+    // Таргет: рекламные кампании и их окупаемость
+    Route::get('/ad-campaigns', [\App\Http\Controllers\Api\AdCampaignController::class, 'index']);
+    Route::post('/ad-campaigns', [\App\Http\Controllers\Api\AdCampaignController::class, 'store']);
+    Route::put('/ad-campaigns/{campaign}', [\App\Http\Controllers\Api\AdCampaignController::class, 'update']);
+    Route::delete('/ad-campaigns/{campaign}', [\App\Http\Controllers\Api\AdCampaignController::class, 'destroy']);
+
+    // Прайс поставщика: цены вводит владелец, история движения цен
+    Route::get('/product-prices', [\App\Http\Controllers\Api\ProductPriceController::class, 'index']);
+    Route::post('/product-prices', [\App\Http\Controllers\Api\ProductPriceController::class, 'store']);
+    Route::get('/product-prices/{product}/history', [\App\Http\Controllers\Api\ProductPriceController::class, 'history']);
+
     // Панель владельца: сеть → ресторан → зал → банкет
     Route::get('/owner/summary', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'summary']);
     Route::get('/owner/halls', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'halls']);

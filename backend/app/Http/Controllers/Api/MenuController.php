@@ -68,6 +68,7 @@ class MenuController extends Controller
                 $item->recipeItems()->create([
                     'product_id' => $row['product_id'],
                     'quantity' => $row['quantity'],
+                    'waste_percent' => $row['waste_percent'] ?? 0,
                 ]);
             }
 
@@ -100,6 +101,7 @@ class MenuController extends Controller
                     $menuItem->recipeItems()->create([
                         'product_id' => $row['product_id'],
                         'quantity' => $row['quantity'],
+                        'waste_percent' => $row['waste_percent'] ?? 0,
                     ]);
                 }
             }
@@ -142,6 +144,8 @@ class MenuController extends Controller
             'recipe' => ['sometimes', 'array'],
             'recipe.*.product_id' => ['required', 'integer', 'exists:inventory_products,id'],
             'recipe.*.quantity' => ['required', 'numeric', 'min:0.0001'],
+            // Отход при чистке: закуп считается по грязному весу (ТЗ, Блок 3).
+            'recipe.*.waste_percent' => ['nullable', 'numeric', 'min:0', 'max:95'],
         ]);
     }
 }

@@ -10,7 +10,7 @@ import { useI18n } from '@/lib/i18n'
 export default function NotFound() {
   const { t } = useI18n()
   useEffect(() => {
-    document.title = t('Страница не найдена — Toi Group')
+    document.title = t('Страница не найдена — Shine project')
   }, [t])
 
   return (

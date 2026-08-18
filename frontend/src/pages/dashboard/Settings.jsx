@@ -140,6 +140,40 @@ function CompanyTab({ canManage }) {
           </div>
         </div>
 
+        {/* Контроль задатков и предоплат — параметры красной зоны (новое ТЗ) */}
+        <div className="border-t border-espresso/8 pt-4">
+          <p className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-walnut">{tr('Задатки и предоплаты')}</p>
+          <p className="mb-4 text-[12px] text-mist">
+            От этих цифр зависит панель «Задатки и оплаты»: когда напоминание о предоплате становится красным и сколько денег должно быть собрано до закупа.
+          </p>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Минимальный задаток, ₸" error={errors['settings.min_deposit']?.[0]}
+              hint="По ТЗ — 50 000 – 100 000 ₸. Ниже минимума строка помечается предупреждением.">
+              <Input type="number" min="0" step="5000" disabled={!canManage}
+                value={f.settings?.min_deposit ?? 50000}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, min_deposit: Number(e.target.value) || 0 } })} />
+            </Field>
+            <Field label="Предоплата на закуп, %" error={errors['settings.prepayment_percent']?.[0]}
+              hint="Сколько процентов суммы банкета должно быть собрано до закупа. По ТЗ — 50%.">
+              <Input type="number" min="0" max="100" step="5" disabled={!canManage}
+                value={f.settings?.prepayment_percent ?? 50}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, prepayment_percent: Number(e.target.value) || 0 } })} />
+            </Field>
+            <Field label="Красная зона, дней до банкета" error={errors['settings.prepayment_days']?.[0]}
+              hint="За сколько дней несобранная предоплата начинает гореть красным. По ТЗ — 14.">
+              <Input type="number" min="1" max="60" disabled={!canManage}
+                value={f.settings?.prepayment_days ?? 14}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, prepayment_days: Number(e.target.value) || 14 } })} />
+            </Field>
+            <Field label="Сервисный сбор, ₸" error={errors['settings.service_fee_amount']?.[0]}
+              hint="Обязательный невозвратный сбор, покрывающий бой имущества. По ТЗ — 10 000 ₸.">
+              <Input type="number" min="0" step="1000" disabled={!canManage}
+                value={f.settings?.service_fee_amount ?? 10000}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, service_fee_amount: Number(e.target.value) || 0 } })} />
+            </Field>
+          </div>
+        </div>
+
         {canManage && (
           <div className="flex justify-end">
             <Button variant="gold" loading={save.isPending} onClick={() => save.mutate()}>{tr('Сохранить')}</Button>

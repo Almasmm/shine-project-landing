@@ -57,7 +57,7 @@ export default function RestaurantPage() {
 
   useEffect(() => {
     if (!r) return
-    document.title = `${r.name} — ${r.concept} · Toi Group`
+    document.title = `${r.name} — ${r.concept} · Shine project`
     const meta = document.querySelector('meta[name="description"]')
     const original = meta?.getAttribute('content')
     meta?.setAttribute(
@@ -97,7 +97,7 @@ export default function RestaurantPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 lg:px-10">
           <Link to="/" className="flex items-center gap-3 text-white transition-opacity hover:opacity-80">
             <ArrowLeft className="h-4 w-4" />
-            <span className="font-serif text-[19px] uppercase" style={{ letterSpacing: '4px' }}>Toi Group</span>
+            <span className="font-serif text-[19px] uppercase" style={{ letterSpacing: '4px' }}>Shine project</span>
           </Link>
 
           {/* Jump between the sections of this restaurant */}

@@ -48,9 +48,10 @@ class PublicBookingController extends Controller
                 ]);
             }
 
-            if ($data['guests'] > $space->capacity) {
+            $limit = $space->capacityFor($data['event_type'] ?? null);
+            if ($data['guests'] > $limit) {
                 throw ValidationException::withMessages([
-                    'guests' => "Вместимость зала «{$space->name}» — {$space->capacity} гостей.",
+                    'guests' => "Вместимость зала «{$space->name}» — {$limit} гостей.",
                 ]);
             }
 

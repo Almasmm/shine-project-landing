@@ -359,10 +359,18 @@ class BanquetReportController extends Controller
             ->whereIn('status', ['APPROVED', 'PAID'])
             ->whereHas('category', fn ($q) => $q->where('slug', '!=', 'refunds'))
             ->sum('amount');
+        // Подарочные услуги (фуршет от ресторана, ТЗ §5.3): клиент не платит,
+        // но продукты и работа повара — реальный расход банкета.
+        $report->other_direct = round((float) $report->other_direct + $event->giftCost(), 2);
+
         $report->allocated_fixed = $this->costs->allocatedFixed($event);
-        // Штрафы за бой имущества — отдельная строка начислений (§5.9).
-        $report->penalties_total = (float) \App\Models\AssetBreakage::where('event_booking_id', $event->id)
+
+        // Бой имущества. Сервисный сбор 10 000 ₸ (ТЗ, Этап 7) уже взят с клиента
+        // и покрывает ущерб; доначисляется только то, что вышло за эту сумму:
+        // «а если сломано больше 10к, то после банкета с клиента берутся еще деньги».
+        $damage = (float) \App\Models\AssetBreakage::where('event_booking_id', $event->id)
             ->where('charge_client', true)->sum('penalty_amount');
+        $report->penalties_total = round(max($damage - $event->damageCoverAmount(), 0), 2);
 
         $this->recomputeTotals($report);
     }

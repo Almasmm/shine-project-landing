@@ -481,6 +481,28 @@ function SuggestedListDialog({ onClose }) {
           </Field>
         </div>
 
+        {/* «Обычно делают закуп на три дня, на два дня, на один день» (ТЗ, Этап 4):
+            один клик — и потребность собрана по всем банкетам этих дней сразу. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[12px] text-stone">{tr('Закуп на:')}</span>
+          {[[0, tr('сегодня')], [1, `1 ${tr('день')}`], [2, `2 ${tr('дня')}`], [3, `3 ${tr('дня')}`], [7, `7 ${tr('дней')}`], [14, `14 ${tr('дней')}`]].map(
+            ([days, label]) => {
+              const to = new Date(Date.now() + days * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+              const active = filters.date_from === today && filters.date_to === to
+              return (
+                <Button
+                  key={days}
+                  size="sm"
+                  variant={active ? 'primary' : 'outline'}
+                  onClick={() => setFilters({ ...filters, date_from: today, date_to: to })}
+                >
+                  {label}
+                </Button>
+              )
+            }
+          )}
+        </div>
+
         {!filters.warehouse_id ? (
           <p className="py-8 text-center text-[13px] text-stone">{tr('Выберите склад ресторана — система соберет потребность его банкетов.')}</p>
         ) : isFetching ? (

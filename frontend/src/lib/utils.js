@@ -77,19 +77,30 @@ export const BOOKING_OPTIONS = {
   welcome_drinks: 'Welcome drinks',
 }
 
+/* Штат банкетного ресторана по §2.4 ТЗ. */
 export const POSITIONS = {
+  OWNER: 'Владелец сети',
   GENERAL_MANAGER: 'Генеральный менеджер',
-  RESTAURANT_MANAGER: 'Менеджер ресторана',
+  RESTAURANT_MANAGER: 'Администратор-управляющий',
+  HOT_KITCHEN_COOK: 'Повар горячего цеха',
+  COLD_KITCHEN_COOK: 'Повар холодного цеха',
+  PASTRY_COOK: 'Кулинар (выпечка, тесто)',
   CHEF: 'Шеф-повар',
   SOUS_CHEF: 'Су-шеф',
   COOK: 'Повар',
+  DISHWASHER: 'Посуда (мойка)',
+  CLEANER: 'Техничка',
+  RUNNER: 'Раннер',
+  SOUND_ENGINEER: 'Аппаратщик',
   WAITER: 'Официант',
   BARTENDER: 'Бармен',
   CASHIER: 'Кассир',
   ACCOUNTANT: 'Бухгалтер',
   WAREHOUSE_MANAGER: 'Заведующий складом',
   HOSTESS: 'Хостес',
-  CLEANER: 'Клинер',
+  SECURITY: 'Охрана',
+  YARD_KEEPER: 'Дворник',
+  DRIVER: 'Доставщик',
   OTHER: 'Другое',
 }
 

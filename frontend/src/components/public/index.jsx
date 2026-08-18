@@ -21,14 +21,17 @@ export const LINEN = '#F5F0E8'
 export const CONTACTS = {
   phone: '+7 (7172) 00-00-00',
   phoneHref: 'tel:+77172000000',
-  email: 'toi@toi-group.example',
-  address: 'г. Астана, пр. Мангилик Ел, 30',
+  email: 'hello@shineproject.kz',
+  address: 'г. Астана',
   instagram: 'https://instagram.com/',
   facebook: 'https://facebook.com/',
 }
 
-/** Бренд сети — латиницей, одинаково в обоих языках. */
-export const BRAND = 'Toi Group'
+/** Бренд сети (§1 ТЗ) — латиницей, одинаково в обоих языках. */
+export const BRAND = 'Shine project'
+
+/** Подпись под названием сети (§1 ТЗ). */
+export const BRAND_TAGLINE = 'By Nurakhmetova'
 
 /** Unsplash URL helper — one place to tune quality/width. */
 export const img = (id, w = 1600) =>
@@ -215,8 +218,11 @@ export function Footer() {
             <p className="font-serif text-[22px] uppercase text-white" style={{ letterSpacing: '6px' }}>
               {BRAND}
             </p>
+            <p className="mt-1 font-serif text-[13px] italic text-[#C9A84C]" style={{ letterSpacing: '1.5px' }}>
+              {BRAND_TAGLINE}
+            </p>
             <p className="mt-4 text-[12.5px] font-light leading-relaxed text-[#F5F0E8]/55">
-              {t('Три банкетных ресторана в Астане: Nur Hall, Diamond и Qurmet. Свадьбы, юбилеи, кудалык и Ас.')}
+              {t('Три банкетных ресторана в Астане: Absent, Diamond и Qurmet. Свадьбы, юбилеи, кудалык и Ас.')}
             </p>
             <div
               className="mt-5 flex justify-center gap-6 text-[11px] font-semibold uppercase tracking-[0.2em] md:justify-start"
@@ -299,7 +305,7 @@ export function Footer() {
 
         <div className="mt-14 border-t pt-8 text-center" style={{ borderColor: '#ffffff14' }}>
           <p className="text-[11.5px] text-[#F5F0E8]/40">
-            © 2026 Toi Group Astana · {t('Демо-проект, все рестораны вымышлены')} ·{' '}
+            © 2026 Shine project by Nurakhmetova · {t('Демо-проект, все рестораны вымышлены')} ·{' '}
             <Link to="/login" className="transition-colors hover:text-[#F5F0E8]/70">
               {t('Вход для сотрудников')}
             </Link>

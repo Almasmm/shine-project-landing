@@ -185,7 +185,7 @@ class Stage5ClientGoodsAssetsTest extends TestCase
 
     public function test_reminders_command_creates_deduplicated_notifications(): void
     {
-        // Банкет через 2 дня: без закупочного платежа и без официантов.
+        // Банкет через 2 дня: 50% на закуп не собраны и официантов нет.
         $this->makeBooking(['date' => now()->addDays(2)->toDateString()]);
         // Товар клиента на завтра.
         $b2 = $this->makeBooking(['date' => now()->addDays(3)->toDateString(), 'start_time' => '12:00:00', 'end_time' => '15:00:00']);
@@ -197,7 +197,8 @@ class Stage5ClientGoodsAssetsTest extends TestCase
 
         $this->artisan('banquet:reminders')->assertSuccessful();
 
-        $this->assertDatabaseHas('app_notifications', ['type' => 'purchasing_due']);
+        // Новое ТЗ: жесткое напоминание о предоплате на закуп (красная зона — 2 недели).
+        $this->assertDatabaseHas('app_notifications', ['type' => 'prepayment_due']);
         $this->assertDatabaseHas('app_notifications', ['type' => 'no_waiters']);
         $this->assertDatabaseHas('app_notifications', ['type' => 'client_goods_tomorrow']);
 

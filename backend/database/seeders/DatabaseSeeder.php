@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             SupplySeeder::class,
             PeopleSeeder::class,
             BanquetHistorySeeder::class,
+            TzAmendmentsSeeder::class,
         ]);
     }
 }

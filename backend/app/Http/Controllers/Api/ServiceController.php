@@ -70,6 +70,9 @@ class ServiceController extends Controller
         $data = $request->validate([
             'service_id' => ['required', 'integer', 'exists:services,id'],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:100'],
+            // Фуршет в подарок (ТЗ §5.3): клиент не платит, ресторан несет расход.
+            'is_gift' => ['nullable', 'boolean'],
+            'gift_cost' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $service = Service::where('company_id', $event->company_id)->findOrFail($data['service_id']);
@@ -81,12 +84,20 @@ class ServiceController extends Controller
             throw ValidationException::withMessages(['service_id' => 'Услуга уже добавлена к этой брони.']);
         }
 
+        $isGift = (bool) ($data['is_gift'] ?? false);
+        if ($isGift && $service->is_mandatory) {
+            throw ValidationException::withMessages(['is_gift' => 'Обязательную услугу нельзя провести подарком.']);
+        }
+
         $row = $event->services()->create([
             'service_id' => $service->id,
-            'name' => $service->name,        // снапшот
-            'type' => $service->type,        // снапшот
-            'price' => $service->price,      // снапшот
+            'name' => $service->name,               // снапшот
+            'type' => $service->type,               // снапшот
+            'price' => $service->price,             // снапшот
+            'covers_damage' => (bool) $service->covers_damage, // снапшот
             'quantity' => $data['quantity'] ?? 1,
+            'is_gift' => $isGift,
+            'gift_cost' => $isGift ? ($data['gift_cost'] ?? 0) : 0,
         ]);
 
         AuditLog::write('service_attached', EventBooking::class, $event->id, null, [
@@ -103,6 +114,15 @@ class ServiceController extends Controller
         abort_unless($event && $event->company_id === $request->user()->company_id, 404);
         $this->assertRestaurantAccess($request, $event->restaurant_id);
 
+        // Сервисный сбор обязателен по регламенту — снять его может только владелец.
+        if ($bookingService->service_id
+            && Service::where('id', $bookingService->service_id)->value('is_mandatory')
+            && ! $request->user()->isOwner()) {
+            throw ValidationException::withMessages([
+                'service' => 'Услуга обязательна по регламенту сети. Снять ее может только владелец.',
+            ]);
+        }
+
         AuditLog::write('service_detached', EventBooking::class, $event->id, null, ['service' => $bookingService->name]);
         $bookingService->delete();
 
@@ -118,6 +138,11 @@ class ServiceController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            // Сервисный сбор (ТЗ, Этап 7): обязателен к добавлению в каждый
+            // банкет, не возвращается и покрывает бой имущества.
+            'is_mandatory' => ['nullable', 'boolean'],
+            'covers_damage' => ['nullable', 'boolean'],
+            'is_refundable' => ['nullable', 'boolean'],
         ]);
     }
 }

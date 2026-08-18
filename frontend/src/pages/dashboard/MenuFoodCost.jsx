@@ -183,10 +183,18 @@ function DishModal({ modal, onClose, canManage }) {
   const rows = recipe ?? (item?.recipe_items || []).map((ri) => ({
     product_id: ri.product_id,
     quantity: ri.quantity,
+    waste_percent: ri.waste_percent ?? 0,
   }))
 
   const productById = (id) => (products || []).find((p) => String(p.id) === String(id))
-  const foodCost = rows.reduce((sum, row) => sum + (Number(row.quantity) || 0) * Number(productById(row.product_id)?.avg_price || 0), 0)
+
+  // Норма — чистый вес на порцию; закупать нужно грязный (ТЗ, Блок 3):
+  // 800 г чистыми при 20% отхода — это 1 кг.
+  const grossOf = (row) => {
+    const waste = Math.min(Math.max(Number(row.waste_percent) || 0, 0), 95)
+    return (Number(row.quantity) || 0) / (1 - waste / 100)
+  }
+  const foodCost = rows.reduce((sum, row) => sum + grossOf(row) * Number(productById(row.product_id)?.avg_price || 0), 0)
   const price = Number(form.price) || 0
 
   const save = useMutation({
@@ -196,7 +204,9 @@ function DishModal({ modal, onClose, canManage }) {
         category_id: form.category_id || null,
         restaurant_id: form.restaurant_id || null,
         image: form.image || null,
-        recipe: rows.filter((r) => r.product_id && r.quantity),
+        recipe: rows
+          .filter((r) => r.product_id && r.quantity)
+          .map((r) => ({ ...r, waste_percent: Number(r.waste_percent) || 0 })),
       }
       return isEdit ? api.put(`/menu/items/${item.id}`, payload) : api.post('/menu/items', payload)
     },
@@ -241,23 +251,45 @@ function DishModal({ modal, onClose, canManage }) {
 
         {/* Recipe / tech card */}
         <div>
-          <p className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-walnut">Технологическая карта</p>
+          <p className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-walnut">Технологическая карта</p>
+          <p className="mb-2.5 text-[12px] text-stone">
+            Норма — чистый вес на порцию. Отход при чистке добавляет грязный вес: именно он идет в закуп и в себестоимость.
+          </p>
+          <div className="hidden gap-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-stone sm:flex">
+            <span className="flex-1">Ингредиент</span>
+            <span className="w-28">Чистыми</span>
+            <span className="w-24">Отход, %</span>
+            <span className="w-24 text-right">Грязными</span>
+            <span className="w-28 text-right">Стоимость</span>
+            {canManage && <span className="w-9" />}
+          </div>
           <div className="space-y-2.5">
             {rows.map((row, idx) => {
               const product = productById(row.product_id)
-              const lineCost = (Number(row.quantity) || 0) * Number(product?.avg_price || 0)
+              const gross = grossOf(row)
+              const lineCost = gross * Number(product?.avg_price || 0)
               return (
-                <div key={idx} className="flex items-center gap-2.5">
-                  <Select className="flex-1" value={row.product_id} onChange={(e) => setRow(idx, { product_id: e.target.value })} disabled={!canManage}>
+                <div key={idx} className="flex flex-wrap items-center gap-2.5">
+                  <Select className="min-w-[180px] flex-1" value={row.product_id} onChange={(e) => setRow(idx, { product_id: e.target.value })} disabled={!canManage}>
                     <option value="">Ингредиент...</option>
                     {(products || []).map((p) => <option key={p.id} value={p.id}>{p.name} ({UNITS[p.unit]})</option>)}
                   </Select>
                   <Input
                     type="number" min="0" step="0.0001" placeholder={product ? `Кол-во, ${UNITS[product.unit]}` : 'Кол-во'}
-                    className="w-32" value={row.quantity}
+                    className="w-28" value={row.quantity}
                     onChange={(e) => setRow(idx, { quantity: e.target.value })}
                     disabled={!canManage}
                   />
+                  <Input
+                    type="number" min="0" max="95" step="1" placeholder="0"
+                    title="Отход при чистке, %"
+                    className="w-24" value={row.waste_percent ?? 0}
+                    onChange={(e) => setRow(idx, { waste_percent: e.target.value })}
+                    disabled={!canManage}
+                  />
+                  <span className="w-24 text-right tabular-nums text-[13px] text-walnut">
+                    {gross ? `${gross.toFixed(3)} ${product ? UNITS[product.unit] : ''}` : '—'}
+                  </span>
                   <span className="tabular-nums w-28 text-right text-[13px] text-stone">
                     <Money value={lineCost} compact={false} />
                   </span>
@@ -274,7 +306,7 @@ function DishModal({ modal, onClose, canManage }) {
             })}
           </div>
           {canManage && (
-            <Button variant="subtle" size="sm" className="mt-3" onClick={() => setRecipe([...rows, { product_id: '', quantity: '' }])}>
+            <Button variant="subtle" size="sm" className="mt-3" onClick={() => setRecipe([...rows, { product_id: '', quantity: '', waste_percent: 0 }])}>
               <Plus className="h-3.5 w-3.5" /> Добавить ингредиент
             </Button>
           )}

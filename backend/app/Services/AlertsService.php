@@ -166,9 +166,86 @@ class AlertsService
             ];
         }
 
+        // 8. Новое ТЗ: предоплата на закуп не собрана за 2 недели до банкета,
+        //    закуп сделан без 50%, наличные не переданы владельцу, просроченные
+        //    задачи владельца. Это те четыре вещи, которые администратор забывает.
+        foreach ($this->banquetMoneyAlerts($companyId, $restaurantIds) as $alert) {
+            $alerts[] = $alert;
+        }
+
         $order = ['high' => 0, 'medium' => 1, 'info' => 2];
 
         return collect($alerts)->sortBy(fn ($a) => $order[$a['severity']] ?? 3)->values()->all();
+    }
+
+    /**
+     * Денежные сигналы банкетного контура (новое ТЗ):
+     * предоплата, риск убытка, наличные на руках, задачи владельца.
+     */
+    private function banquetMoneyAlerts(int $companyId, array $restaurantIds): array
+    {
+        $alerts = [];
+        $company = \App\Models\Company::find($companyId);
+        $control = app(PaymentControlService::class);
+        $settings = $control->settings($company);
+
+        $upcoming = EventBooking::with(['restaurant:id,name', 'payments', 'services'])
+            ->where('company_id', $companyId)
+            ->whereIn('restaurant_id', $restaurantIds)
+            ->whereIn('status', ['CONFIRMED', 'AGREED'])
+            ->whereBetween('date', [now()->toDateString(), now()->addDays($settings['prepayment_days'])->toDateString()])
+            ->get();
+
+        $rows = $control->rows($upcoming, $company);
+
+        $needPrepayment = $rows->where('prepayment_gap', '>', 0);
+        if ($needPrepayment->isNotEmpty()) {
+            $alerts[] = [
+                'type' => 'PREPAYMENT_DUE', 'severity' => 'high', 'link' => '/dashboard/payment-control',
+                'title' => 'Возьмите предоплату на закуп: '.$needPrepayment->count().' банкет(ов)',
+                'message' => 'До банкета меньше '.$settings['prepayment_days'].' дней, не хватает '
+                    .number_format($needPrepayment->sum('prepayment_gap'), 0, '.', ' ').' ₸ до 50% суммы.',
+            ];
+        }
+
+        $atRisk = $rows->where('at_risk', true);
+        if ($atRisk->isNotEmpty()) {
+            $alerts[] = [
+                'type' => 'PURCHASE_WITHOUT_PREPAYMENT', 'severity' => 'high', 'link' => '/dashboard/payment-control',
+                'title' => 'Закуп сделан без 50%: '.$atRisk->count().' банкет(ов)',
+                'message' => 'Если клиент пропадет, это прямой убыток ресторана.',
+            ];
+        }
+
+        $cash = \App\Models\EventPayment::where('company_id', $companyId)
+            ->where('method', 'cash')
+            ->whereIn('type', ['deposit', 'purchasing', 'final'])
+            ->whereNull('handed_over_at')
+            ->whereHas('booking', fn ($q) => $q->whereIn('restaurant_id', $restaurantIds))
+            ->selectRaw('COUNT(*) as c, COALESCE(SUM(amount),0) as total')
+            ->first();
+        if ($cash && (int) $cash->c > 0) {
+            $alerts[] = [
+                'type' => 'CASH_NOT_HANDED_OVER', 'severity' => 'medium', 'link' => '/dashboard/payment-control',
+                'title' => 'Наличные не переданы владельцу: '.number_format((float) $cash->total, 0, '.', ' ').' ₸',
+                'message' => 'Платежей на руках: '.(int) $cash->c.'. Отметьте передачу в панели «Задатки и оплаты».',
+            ];
+        }
+
+        $overdueTasks = \App\Models\AdminTask::where('company_id', $companyId)
+            ->whereIn('status', ['OPEN', 'IN_PROGRESS'])
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '<', now()->toDateString())
+            ->count();
+        if ($overdueTasks > 0) {
+            $alerts[] = [
+                'type' => 'ADMIN_TASKS_OVERDUE', 'severity' => 'medium', 'link' => '/dashboard/tasks',
+                'title' => "Просрочено задач от владельца: {$overdueTasks}",
+                'message' => 'Закройте задачи или напишите, что мешает.',
+            ];
+        }
+
+        return $alerts;
     }
 
     /**

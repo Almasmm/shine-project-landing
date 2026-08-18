@@ -22,6 +22,8 @@ const Overview = lazy(() => import('@/pages/dashboard/Overview'))
 const RestaurantDashboard = lazy(() => import('@/pages/dashboard/RestaurantDashboard'))
 const RestaurantsAdmin = lazy(() => import('@/pages/dashboard/RestaurantsAdmin'))
 const EventsCrm = lazy(() => import('@/pages/dashboard/EventsCrm'))
+const PaymentControl = lazy(() => import('@/pages/dashboard/PaymentControl'))
+const Tasks = lazy(() => import('@/pages/dashboard/Tasks'))
 const BanquetMenus = lazy(() => import('@/pages/dashboard/BanquetMenus'))
 const BanquetReports = lazy(() => import('@/pages/dashboard/BanquetReports'))
 const Waiters = lazy(() => import('@/pages/dashboard/Waiters'))
@@ -120,6 +122,8 @@ export default function App() {
             <Route path="restaurants" element={<RestaurantsAdmin />} />
             <Route path="restaurants/:id" element={<RestaurantDashboard />} />
             <Route path="events" element={<EventsCrm />} />
+            <Route path="payment-control" element={<PaymentControl />} />
+            <Route path="tasks" element={<Tasks />} />
             <Route path="banquet-menus" element={<BanquetMenus />} />
             <Route path="banquet-reports" element={<BanquetReports />} />
             <Route path="waiters" element={<Waiters />} />

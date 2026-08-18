@@ -2,9 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AdminTask;
 use App\Models\AppNotification;
 use App\Models\ClientGood;
+use App\Models\Company;
 use App\Models\EventBooking;
+use App\Models\EventPayment;
+use App\Services\PaymentControlService;
 use Illuminate\Console\Command;
 
 /**
@@ -24,16 +28,66 @@ class SendBanquetReminders extends Command
     {
         $created = 0;
 
-        // 1. Подтвержденные банкеты в ближайшие 14 дней без закупочного платежа.
-        $purchasingDue = EventBooking::with('restaurant:id,name')
-            ->where('status', 'CONFIRMED')
-            ->whereBetween('date', [now()->toDateString(), now()->addDays(14)->toDateString()])
-            ->whereDoesntHave('payments', fn ($q) => $q->where('type', 'purchasing'))
+        // 1. Жесткое напоминание по предоплате (новое ТЗ): за 2 недели до
+        //    банкета администратор обязан собрать 50% суммы на закуп.
+        //    «Если осталось 2 недели до банкета, то администратору в красном
+        //    цвете должно показываться напоминание, чтобы взял предоплату.»
+        $control = app(PaymentControlService::class);
+        foreach (Company::all() as $company) {
+            $settings = $control->settings($company);
+
+            $upcoming = EventBooking::with(['restaurant:id,name', 'customer:id,name', 'payments', 'services'])
+                ->where('company_id', $company->id)
+                ->whereIn('status', ['CONFIRMED', 'AGREED'])
+                ->whereBetween('date', [now()->toDateString(), now()->addDays($settings['prepayment_days'])->toDateString()])
+                ->get();
+
+            foreach ($control->rows($upcoming, $company) as $row) {
+                if ($row['prepayment_gap'] > 0) {
+                    $created += $this->notify($company->id, 'prepayment_due', $row['id'],
+                        "СРОЧНО: возьмите предоплату на закуп — {$row['public_id']}",
+                        "{$row['restaurant']}, ".date('d.m.Y', strtotime($row['date']))." — до банкета {$row['days_left']} дн. "
+                        .'Не хватает '.number_format($row['prepayment_gap'], 0, ',', ' ').' ₸ до 50% суммы. '
+                        .'Без предоплаты закуп делать нельзя.');
+                }
+
+                if ($row['at_risk']) {
+                    $created += $this->notify($company->id, 'purchase_without_prepayment', $row['id'],
+                        "Риск убытка: закуп сделан без 50% — {$row['public_id']}",
+                        "{$row['restaurant']}, ".date('d.m.Y', strtotime($row['date']))
+                        .'. Выдано со склада на '.number_format($row['issued_cost'], 0, ',', ' ').' ₸, '
+                        .'получено от клиента '.number_format($row['paid_total'], 0, ',', ' ').' ₸.');
+                }
+            }
+        }
+
+        // 1b. Наличные на руках администратора старше 2 дней — не переданы владельцу.
+        $stale = EventPayment::with('booking.restaurant:id,name')
+            ->where('method', 'cash')
+            ->whereIn('type', ['deposit', 'purchasing', 'final'])
+            ->whereNull('handed_over_at')
+            ->whereDate('date', '<=', now()->subDays(2)->toDateString())
+            ->get()
+            ->groupBy('company_id');
+        foreach ($stale as $companyId => $payments) {
+            $created += $this->notify((int) $companyId, 'cash_not_handed_over', null,
+                'Наличные не переданы владельцу',
+                'Платежей на руках: '.$payments->count().' на сумму '
+                .number_format((float) $payments->sum('amount'), 0, ',', ' ').' ₸. Панель «Задатки и оплаты».');
+        }
+
+        // 1c. Задачи владельца с истекающим сроком.
+        $tasksDue = AdminTask::with('restaurant:id,name')
+            ->whereIn('status', ['OPEN', 'IN_PROGRESS'])
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '<=', now()->addDay()->toDateString())
             ->get();
-        foreach ($purchasingDue as $b) {
-            $created += $this->notify($b->company_id, 'purchasing_due', $b->id,
-                "Закупочный платеж не получен: {$b->public_id}",
-                "{$b->restaurant?->name}, {$b->date->format('d.m.Y')} — до события ".(int) now()->diffInDays($b->date).' дн.');
+        foreach ($tasksDue as $task) {
+            $overdue = $task->isOverdue();
+            $created += $this->notify($task->company_id, 'admin_task_due', $task->id,
+                ($overdue ? 'Просрочена задача: ' : 'Завтра срок задачи: ').$task->title,
+                ($task->restaurant?->name ? $task->restaurant->name.'. ' : '').'Срок: '.$task->due_date->format('d.m.Y').'.',
+                AdminTask::class);
         }
 
         // 2. За 7 дней — подтвердить количество гостей (после закупочного — только вверх).
@@ -90,7 +144,7 @@ class SendBanquetReminders extends Command
     }
 
     /** Дедупликация: одно и то же напоминание не создается повторно за день. */
-    private function notify(int $companyId, string $type, ?int $entityId, string $title, string $message): int
+    private function notify(int $companyId, string $type, ?int $entityId, string $title, string $message, string $entityType = EventBooking::class): int
     {
         $exists = AppNotification::where('company_id', $companyId)
             ->where('type', $type)
@@ -107,7 +161,7 @@ class SendBanquetReminders extends Command
             'type' => $type,
             'title' => $title,
             'message' => $message,
-            'entity_type' => $entityId ? EventBooking::class : null,
+            'entity_type' => $entityId ? $entityType : null,
             'entity_id' => $entityId,
         ]);
 

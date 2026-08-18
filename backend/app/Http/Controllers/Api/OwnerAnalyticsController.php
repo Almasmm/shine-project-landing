@@ -204,16 +204,46 @@ class OwnerAnalyticsController extends Controller
             ->groupBy(fn ($b) => $b->source ?? 'other')
             ->map(fn ($group) => round($group->sum(fn ($b) => $b->invoiceTotal()), 2));
 
-        $data = $rows->map(fn ($r) => [
-            'source' => $r->source,
-            'leads' => (int) $r->leads,
-            'booked' => (int) $r->booked,
-            'lost' => (int) $r->lost,
-            'conversion_percent' => (int) $r->leads > 0 ? round((int) $r->booked / (int) $r->leads * 100, 1) : 0,
-            'revenue' => (float) ($revenue[$r->source] ?? 0),
-        ])->sortByDesc('revenue')->values();
+        // Расход на таргет за тот же период — по каналам (ТЗ, Этап 1:
+        // «есть аккаунт таргета… сразу видеть аналитику по таргету»).
+        $spend = \App\Models\AdCampaign::where('company_id', $request->user()->company_id)
+            ->where(fn ($q) => $q->whereNull('restaurant_id')->orWhereIn('restaurant_id', $ids))
+            ->where('date_from', '<=', $period->toDate())
+            ->where('date_to', '>=', $period->fromDate())
+            ->selectRaw('channel, COALESCE(SUM(spend),0) as total')
+            ->groupBy('channel')
+            ->pluck('total', 'channel');
 
-        return response()->json(['data' => $data]);
+        $data = $rows->map(function ($r) use ($revenue, $spend) {
+            $leads = (int) $r->leads;
+            $booked = (int) $r->booked;
+            $rev = (float) ($revenue[$r->source] ?? 0);
+            $cost = (float) ($spend[$r->source] ?? 0);
+
+            return [
+                'source' => $r->source,
+                'leads' => $leads,
+                'booked' => $booked,
+                'lost' => (int) $r->lost,
+                'conversion_percent' => $leads > 0 ? round($booked / $leads * 100, 1) : 0,
+                'revenue' => $rev,
+                // Реклама: сколько стоил лид, сколько стоила бронь, что вернулось.
+                'ad_spend' => round($cost, 2),
+                'cost_per_lead' => $cost > 0 && $leads > 0 ? round($cost / $leads, 2) : null,
+                'cost_per_booking' => $cost > 0 && $booked > 0 ? round($cost / $booked, 2) : null,
+                'romi_percent' => $cost > 0 ? round(($rev - $cost) / $cost * 100, 1) : null,
+            ];
+        })->sortByDesc('revenue')->values();
+
+        return response()->json([
+            'data' => $data,
+            'totals' => [
+                'ad_spend' => round((float) $spend->sum(), 2),
+                'revenue' => round((float) $data->sum('revenue'), 2),
+                'leads' => (int) $data->sum('leads'),
+                'booked' => (int) $data->sum('booked'),
+            ],
+        ]);
     }
 
     /**

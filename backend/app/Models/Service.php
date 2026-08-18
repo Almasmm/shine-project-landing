@@ -16,9 +16,20 @@ class Service extends Model
 
     public const TYPES = ['fixed', 'per_person', 'percent'];
 
-    protected $fillable = ['company_id', 'restaurant_id', 'name', 'type', 'price', 'is_active', 'sort_order'];
+    protected $fillable = [
+        'company_id', 'restaurant_id', 'name', 'type', 'price', 'is_active', 'sort_order',
+        // Сервисный сбор 10 000 ₸ (ТЗ, Этап 7): обязателен, невозвратный,
+        // покрывает бой имущества; сверх суммы — доначисление клиенту.
+        'is_mandatory', 'covers_damage', 'is_refundable',
+    ];
 
-    protected $casts = ['price' => 'decimal:2', 'is_active' => 'boolean'];
+    protected $casts = [
+        'price' => 'decimal:2',
+        'is_active' => 'boolean',
+        'is_mandatory' => 'boolean',
+        'covers_damage' => 'boolean',
+        'is_refundable' => 'boolean',
+    ];
 
     public function restaurant(): BelongsTo
     {

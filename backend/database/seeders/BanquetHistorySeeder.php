@@ -89,7 +89,7 @@ class BanquetHistorySeeder extends Seeder
             $admin = $restaurant->users()->first() ?? $owner;
             $cash = Account::where('restaurant_id', $restaurant->id)->where('type', 'cash_register')->first();
             $pricePerSeat = match ($restaurant->slug) {
-                'nur-hall' => 15000,
+                'absent' => 15000,
                 'diamond' => 13000,
                 default => 11000,
             };
@@ -157,7 +157,7 @@ class BanquetHistorySeeder extends Seeder
     {
         foreach ($restaurants as $restaurant) {
             $basePrice = match ($restaurant->slug) {
-                'nur-hall' => 15000,
+                'absent' => 15000,
                 'diamond' => 13000,
                 default => 11000,
             };
@@ -209,16 +209,25 @@ class BanquetHistorySeeder extends Seeder
     private function createServices(Company $company, $restaurants): void
     {
         $network = [
-            \App\Models\Service::create(['company_id' => $company->id, 'name' => 'Сервисный сбор 10%', 'type' => 'percent', 'price' => 10, 'sort_order' => 0]),
-            \App\Models\Service::create(['company_id' => $company->id, 'name' => 'Доп. сервировка', 'type' => 'per_person', 'price' => 500, 'sort_order' => 5]),
+            // Обслуживание 10% — в кассу ресторана, не официантам (§5.3 ТЗ).
+            \App\Models\Service::create(['company_id' => $company->id, 'name' => 'Обслуживание 10%', 'type' => 'percent', 'price' => 10, 'sort_order' => 0]),
+            // Сервисный сбор 10 000 ₸ (Этап 7 ТЗ): обязателен, не возвращается,
+            // покрывает бой имущества; сверх суммы — доначисление клиенту.
+            \App\Models\Service::create([
+                'company_id' => $company->id, 'name' => 'Сервисный сбор (покрытие боя)',
+                'type' => 'fixed', 'price' => 10000, 'sort_order' => 1,
+                'is_mandatory' => true, 'covers_damage' => true, 'is_refundable' => false,
+            ]),
+            \App\Models\Service::create(['company_id' => $company->id, 'name' => 'Доп. сервировка', 'type' => 'per_person', 'price' => 1500, 'sort_order' => 6]),
         ];
 
         foreach ($restaurants as $restaurant) {
             $own = [
-                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'Оформление зала', 'type' => 'fixed', 'price' => $restaurant->slug === 'nur-hall' ? 200000 : 150000, 'sort_order' => 1]),
-                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'LED-экран и звук', 'type' => 'fixed', 'price' => $restaurant->slug === 'nur-hall' ? 120000 : 80000, 'sort_order' => 2]),
-                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'Детский стол', 'type' => 'fixed', 'price' => 45000, 'sort_order' => 3]),
-                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'Фуршетный стол', 'type' => 'fixed', 'price' => 60000, 'sort_order' => 4]),
+                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'Оформление зала', 'type' => 'fixed', 'price' => $restaurant->slug === 'absent' ? 200000 : 150000, 'sort_order' => 2]),
+                // Аппаратура: светомузыка, звук, LED-экран — 150 000 ₸ (§5.3 ТЗ).
+                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'Аппаратура (свет, звук, LED-экран)', 'type' => 'fixed', 'price' => 150000, 'sort_order' => 3]),
+                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'Детский стол', 'type' => 'fixed', 'price' => 45000, 'sort_order' => 4]),
+                \App\Models\Service::create(['company_id' => $company->id, 'restaurant_id' => $restaurant->id, 'name' => 'Фуршетный стол', 'type' => 'fixed', 'price' => 60000, 'sort_order' => 5]),
             ];
 
             $this->servicePool[$restaurant->id] = array_merge($network, $own);
@@ -292,18 +301,25 @@ class BanquetHistorySeeder extends Seeder
             $pool = $this->servicePool[$restaurant->id] ?? [];
             foreach ($pool as $svc) {
                 $chance = match (true) {
-                    $svc->type === 'percent' => 65,          // сервисный сбор — почти всегда
+                    $svc->is_mandatory => 100,               // сервисный сбор — всегда
+                    $svc->type === 'percent' => 65,          // обслуживание 10%
                     $svc->name === 'Оформление зала' => 40,
-                    $svc->name === 'LED-экран и звук' => 30,
+                    str_starts_with($svc->name, 'Аппаратура') => 30,
                     default => 15,
                 };
                 if (mt_rand(1, 100) <= $chance) {
+                    // Фуршет иногда идет подарком: продукты и повар — от ресторана (§5.3 ТЗ).
+                    $isGift = $svc->name === 'Фуршетный стол' && mt_rand(1, 100) <= 30;
+
                     $booking->services()->create([
                         'service_id' => $svc->id,
                         'name' => $svc->name,
                         'type' => $svc->type,
                         'price' => $svc->price,
+                        'covers_damage' => (bool) $svc->covers_damage,
                         'quantity' => 1,
+                        'is_gift' => $isGift,
+                        'gift_cost' => $isGift ? mt_rand(18, 34) * 1000 : 0,
                     ]);
                 }
             }
@@ -759,7 +775,7 @@ class BanquetHistorySeeder extends Seeder
     private function seedMonthlyExpenses(Company $company, Restaurant $restaurant): void
     {
         $rent = match ($restaurant->slug) {
-            'nur-hall' => 2500000,
+            'absent' => 2500000,
             'diamond' => 2200000,
             default => 1500000,
         };

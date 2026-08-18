@@ -10,8 +10,40 @@ import {
   Pagination, LoadingState, EmptyState, ErrorState,
 } from '@/components/ui'
 import { formatDate } from '@/lib/format'
+import { Segmented } from '@/components/ui'
+import { useI18n } from '@/lib/i18n'
+import ProductPrices from './ProductPrices'
 
+/*
+ * Поставщики и их прайс. Прайс вынесен отдельной вкладкой: по ТЗ цены
+ * вводит владелец по чеку поставщика, и от них сразу считается калькуляция.
+ */
 export default function Suppliers() {
+  const { t } = useI18n()
+  const [tab, setTab] = useState('list')
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-[30px] font-medium text-espresso">{t('Поставщики')}</h1>
+          <p className="mt-1 text-[13.5px] text-stone">
+            {t('Контрагенты, объемы закупок и закупочные цены. Цены ведет владелец — по чеку поставщика.')}
+          </p>
+        </div>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[['list', t('Контрагенты')], ['prices', t('Прайс поставщика')]]}
+        />
+      </div>
+
+      {tab === 'list' ? <SuppliersList /> : <ProductPrices />}
+    </div>
+  )
+}
+
+function SuppliersList() {
   const { can } = useAuth()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
@@ -42,17 +74,13 @@ export default function Suppliers() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-[30px] font-medium text-espresso">Поставщики</h1>
-          <p className="mt-1 text-[13.5px] text-stone">Контрагенты, объемы закупок и задолженность</p>
-        </div>
-        {canManage && (
+      {canManage && (
+        <div className="flex justify-end">
           <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
             <Plus className="h-4 w-4" /> Новый поставщик
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       <Card>
         <div className="px-6 pb-2 pt-5">

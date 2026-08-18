@@ -9,6 +9,7 @@ import { Card, Table, Th, Td, Badge, LoadingState, ErrorState, EmptyState } from
 import { money } from '@/lib/format'
 import { cn, EVENT_SOURCES } from '@/lib/utils'
 import { useI18n, tr } from '@/lib/i18n'
+import AdCampaigns from './AdCampaigns'
 
 /*
  * Панель владельца (§6.3): читаемые метрики, не стена графиков.
@@ -196,33 +197,57 @@ export default function OwnerPanel() {
             </Table>
           )}
         </Card>
-
-        <Card>
-          <SectionTitle hint="лиды за период по дате создания заявки">{tr('Источники: брони, а не звонки')}</SectionTitle>
-          {!sources.data?.length ? <EmptyState title={tr('Нет данных')} /> : (
-            <Table>
-              <thead>
-                <tr><Th>{tr('Источник')}</Th><Th className="text-right">{tr('Лидов')}</Th><Th className="text-right">{tr('Броней')}</Th><Th className="text-right">{tr('Конверсия')}</Th><Th className="text-right">{tr('Выручка')}</Th></tr>
-              </thead>
-              <tbody>
-                {sources.data.map((s) => (
-                  <tr key={s.source}>
-                    <Td className="font-medium">{EVENT_SOURCES[s.source] || s.source}</Td>
-                    <Td className="text-right tabular-nums">{s.leads}</Td>
-                    <Td className="text-right tabular-nums">{s.booked}</Td>
-                    <Td className="text-right tabular-nums">
-                      <span className={s.conversion_percent >= 30 ? 'text-profit' : s.conversion_percent >= 15 ? 'text-gold-dark' : 'text-stone'}>
-                        {s.conversion_percent}%
-                      </span>
-                    </Td>
-                    <Td className="text-right font-medium"><Money value={s.revenue} /></Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
-        </Card>
       </div>
+
+      {/* Источники и таргет — во всю ширину: 8 колонок экономики рекламы */}
+      <Card>
+        <SectionTitle hint="лиды за период по дате создания заявки; расход — из рекламных кампаний">
+          {tr('Источники и таргет: брони, а не звонки')}
+        </SectionTitle>
+        {!sources.data?.length ? <EmptyState title={tr('Нет данных')} /> : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>{tr('Источник')}</Th>
+                <Th className="text-right">{tr('Лидов')}</Th>
+                <Th className="text-right">{tr('Броней')}</Th>
+                <Th className="text-right">{tr('Конверсия')}</Th>
+                <Th className="text-right">{tr('Расход')}</Th>
+                <Th className="text-right">{tr('Цена лида')}</Th>
+                <Th className="text-right">{tr('Выручка')}</Th>
+                <Th className="text-right">{tr('ROMI')}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {sources.data.map((s) => (
+                <tr key={s.source}>
+                  <Td className="font-medium">{EVENT_SOURCES[s.source] || s.source}</Td>
+                  <Td className="text-right tabular-nums">{s.leads}</Td>
+                  <Td className="text-right tabular-nums">{s.booked}</Td>
+                  <Td className="text-right tabular-nums">
+                    <span className={s.conversion_percent >= 30 ? 'text-profit' : s.conversion_percent >= 15 ? 'text-gold-dark' : 'text-stone'}>
+                      {s.conversion_percent}%
+                    </span>
+                  </Td>
+                  <Td className="text-right tabular-nums text-stone">{s.ad_spend ? money(s.ad_spend, { compact: true }) : '—'}</Td>
+                  <Td className="text-right tabular-nums">{s.cost_per_lead != null ? money(s.cost_per_lead) : '—'}</Td>
+                  <Td className="text-right font-medium"><Money value={s.revenue} /></Td>
+                  <Td className="text-right tabular-nums">
+                    {s.romi_percent == null ? '—' : (
+                      <span className={s.romi_percent >= 0 ? 'text-profit' : 'text-loss'}>
+                        {s.romi_percent > 0 ? '+' : ''}{s.romi_percent}%
+                      </span>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+
+      {/* Аккаунт таргета: кампании и их расход (ТЗ, Этап 1) */}
+      <AdCampaigns />
 
       {/* Цены ингредиентов и дебиторка */}
       <div className="grid gap-4 xl:grid-cols-2">

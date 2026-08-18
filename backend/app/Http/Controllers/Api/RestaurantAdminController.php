@@ -121,7 +121,11 @@ class RestaurantAdminController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'capacity' => ['required', 'integer', 'min:1'],
+            // §3 ТЗ: раздельные потолки — поминки (Ас) и банкет.
+            'capacity_memorial' => ['nullable', 'integer', 'min:1'],
+            'capacity_banquet' => ['nullable', 'integer', 'min:1'],
             'minimum_guests' => ['nullable', 'integer', 'min:1'],
+            'tables_count' => ['nullable', 'integer', 'min:1'],
             'image' => ['nullable', 'string', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
         ]);
@@ -141,7 +145,11 @@ class RestaurantAdminController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'capacity' => ['required', 'integer', 'min:1'],
+            // §3 ТЗ: раздельные потолки — поминки (Ас) и банкет.
+            'capacity_memorial' => ['nullable', 'integer', 'min:1'],
+            'capacity_banquet' => ['nullable', 'integer', 'min:1'],
             'minimum_guests' => ['nullable', 'integer', 'min:1'],
+            'tables_count' => ['nullable', 'integer', 'min:1'],
             'image' => ['nullable', 'string', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
         ]);

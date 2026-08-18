@@ -6,7 +6,7 @@ import {
   BarChart3, Waves, Landmark, Boxes, ShoppingCart, Truck, ChefHat, Trash2,
   Users, Wallet, Scale, FileBarChart, Bell, Settings, Search, Menu as MenuIcon,
   X, LogOut, ChevronDown, ArrowLeftRight, Check, PanelLeftClose, PanelLeft,
-  Moon, Sun, Plus, CalendarDays, ClipboardList, HandCoins,
+  Moon, Sun, Plus, CalendarDays, ClipboardList, HandCoins, ClipboardCheck, CircleDollarSign, Megaphone, Tags,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -22,6 +22,9 @@ const NAV = [
   { to: '/dashboard/owner', label: 'Панель владельца', icon: BarChart3, permission: 'view_reports' },
   { to: '/dashboard/restaurants', label: 'Рестораны', icon: Store },
   { to: '/dashboard/events', label: 'Мероприятия', icon: CalendarRange, permission: 'view_events' },
+  // Новое ТЗ: жесткий контроль задатков, предоплат и наличных на руках.
+  { to: '/dashboard/payment-control', label: 'Задатки и оплаты', icon: CircleDollarSign, permission: 'view_events' },
+  { to: '/dashboard/tasks', label: 'Задачи от владельца', icon: ClipboardCheck, permission: 'view_events' },
   { to: '/dashboard/banquet-menus', label: 'Банкетные меню', icon: ChefHat, permission: 'view_events' },
   { to: '/dashboard/banquet-reports', label: 'Отчеты банкетов', icon: FileBarChart, permission: 'view_reports' },
   { divider: 'Финансы' },
@@ -97,12 +100,12 @@ export default function DashboardLayout() {
       {/* Brand */}
       <div className={cn('flex items-center gap-2.5 px-4 pb-2 pt-5', collapsed && 'justify-center px-2')}>
         <Link to="/dashboard" className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#C9A84C] font-serif text-[16px] font-medium text-[#0F0F0F]">
-          T
+          S
         </Link>
         {!collapsed && (
           <div className="min-w-0">
-            <p className="truncate font-serif text-[16px] uppercase" style={{ letterSpacing: '3px' }}>Toi Group</p>
-            <p className="text-[9.5px] uppercase tracking-[0.2em] text-[#847f74]">Banquet System</p>
+            <p className="truncate font-serif text-[15px] uppercase" style={{ letterSpacing: '2.5px' }}>Shine project</p>
+            <p className="text-[9.5px] uppercase tracking-[0.2em] text-[#847f74]">By Nurakhmetova</p>
           </div>
         )}
       </div>

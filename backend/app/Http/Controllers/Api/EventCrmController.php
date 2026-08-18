@@ -65,7 +65,7 @@ class EventCrmController extends Controller
         abort_unless($event->company_id === $request->user()->company_id, 404);
         $this->assertRestaurantAccess($request, $event->restaurant_id);
 
-        $event->load(['restaurant:id,name,seats_per_table', 'eventSpace:id,name,capacity,minimum_guests', 'customer', 'manager:id,name', 'payments.account:id,name', 'menuVersion.menu:id,name', 'report']);
+        $event->load(['restaurant:id,name,seats_per_table', 'eventSpace:id,name,capacity,capacity_memorial,capacity_banquet,minimum_guests,tables_count', 'customer', 'manager:id,name', 'payments.account:id,name', 'menuVersion.menu:id,name', 'report']);
 
         return response()->json(['data' => $this->presentBooking($event)]);
     }
@@ -83,6 +83,8 @@ class EventCrmController extends Controller
             'date' => ['sometimes', 'date'],
             'start_time' => ['sometimes', 'regex:/^\d{2}:\d{2}$/'],
             'duration_hours' => ['sometimes', 'numeric', 'min:0.5', 'max:12', 'multiple_of:0.5'],
+            // Тип события задает потолок зала: Ас и банкет считаются по-разному (§3 ТЗ).
+            'event_type' => ['sometimes', 'in:'.implode(',', EventBooking::EVENT_TYPES)],
             'guests' => ['sometimes', 'integer', 'min:1', 'max:2000'],
             'seats' => ['sometimes', 'integer', 'min:1', 'max:2000'],
             'podium_seats' => ['sometimes', 'integer', 'min:0', 'max:20'],
@@ -116,8 +118,12 @@ class EventCrmController extends Controller
             }
 
             $guests = (int) ($data['guests'] ?? $event->guests);
-            if ($guests > $space->capacity) {
-                throw ValidationException::withMessages(['guests' => "Вместимость зала «{$space->name}» — {$space->capacity} гостей."]);
+            // §3, §4 ТЗ: у зала свой потолок на поминки (Ас) и свой на банкет.
+            $eventType = $data['event_type'] ?? $event->event_type;
+            $limit = $space->capacityFor($eventType);
+            if ($guests > $limit) {
+                $what = $eventType === 'AS' ? 'на поминки (Ас)' : 'на банкет';
+                throw ValidationException::withMessages(['guests' => "Вместимость зала «{$space->name}» {$what} — {$limit} гостей."]);
             }
             if ($guests < $space->minimum_guests) {
                 throw ValidationException::withMessages(['guests' => "Зал «{$space->name}» рассчитан минимум на {$space->minimum_guests} гостей."]);
@@ -419,10 +425,21 @@ class EventCrmController extends Controller
                 'price' => (float) $s->price,
                 'quantity' => (int) $s->quantity,
                 'total' => $s->totalFor($event),
+                // Подарок: клиент не платит, но продукты и повар — расход ресторана.
+                'is_gift' => (bool) $s->is_gift,
+                'gift_cost' => (float) $s->gift_cost,
+                'covers_damage' => (bool) $s->covers_damage,
             ])->values(),
             'invoice_total' => $event->invoiceTotal(),
             'paid_total' => $event->paidTotal(),
             'balance' => $event->balance(),
+            // Контроль оплат и риска убытка (новое ТЗ).
+            'purchase_done_at' => $event->purchase_done_at?->toDateString(),
+            'cash_on_hand' => $event->cashOnHand(),
+            'admin_fault' => (bool) $event->admin_fault,
+            'admin_fault_note' => $event->admin_fault_note,
+            'admin_fault_loss' => (float) $event->admin_fault_loss,
+            'damage_cover' => $event->damageCoverAmount(),
             'related_bookings' => $related,
         ];
     }

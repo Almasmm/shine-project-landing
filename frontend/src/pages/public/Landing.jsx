@@ -9,13 +9,13 @@ import { money } from '@/lib/format'
 import { useI18n, LangSwitch } from '@/lib/i18n'
 import BookingWidget from './EventBooking'
 import {
-  GOLD, GOLD_DEEP, DARK, CREAM, LINEN, CONTACTS, BRAND, img,
+  GOLD, GOLD_DEEP, DARK, CREAM, LINEN, CONTACTS, BRAND, BRAND_TAGLINE, img,
   GoldLine, SectionLabel, SectionHead, Accordion, ScrollProgress, Reveal, Footer,
 } from '@/components/public'
 
 /*
- * Single-page immersive landing for Toi Group Astana — сеть банкетных
- * ресторанов Nur Hall · Diamond · Qurmet. Дизайн-язык прежний:
+ * Single-page immersive landing for Shine project by Nurakhmetova — сеть банкетных
+ * ресторанов Absent · Diamond · Qurmet. Дизайн-язык прежний:
  * hero · philosophy(dark) · restaurants · formats · process+gallery(dark) ·
  * private(image) · voices · faq · booking · location · footer.
  * Все строки — через t(): интерфейс двуязычный (рус/қаз).
@@ -66,7 +66,7 @@ const FORMATS = [
 ]
 
 const VOICES = [
-  ['Свадьбу на 180 гостей провели в Nur Hall — от кудалыка до тоя всё вела одна команда. Родители до сих пор благодарят.', 'Айгерим и Даулет', 'Свадьба, Большой зал Nur Hall'],
+  ['Свадьбу на 180 гостей провели в Absent — от кудалыка до тоя всё вела одна команда. Родители до сих пор благодарят.', 'Айгерим и Даулет', 'Свадьба, Большой зал Absent'],
   ['Юбилей отца на 60 гостей в зале Gold. Меню собрали под старшее поколение, бешбармак — как дома. Ни одной накладки за вечер.', 'Марат Сулейменов', 'Юбилей, Diamond'],
   ['Проводили ас в малом зале Qurmet. Всё организовали за один день, спокойно и с уважением к традициям.', 'Семья Ахметовых', 'Ас, Qurmet'],
 ]
@@ -117,7 +117,7 @@ export default function Landing() {
   }, [])
 
   useEffect(() => {
-    document.title = t('Toi Group — банкетные рестораны Астаны: свадьбы, юбилеи, кудалык')
+    document.title = t('Shine project — банкетные рестораны Астаны: свадьбы, юбилеи, кудалык')
     const onScroll = () => setScrolled(window.scrollY > 60)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -268,7 +268,7 @@ export default function Landing() {
       <section className="relative flex h-screen items-center justify-center overflow-hidden">
         <img
           src={img('photo-1519225421980-715cb0215aed', 2400)}
-          alt={t('Банкетный зал Toi Group')}
+          alt={t('Банкетный зал Shine project')}
           fetchPriority="high"
           decoding="async"
           className="absolute inset-0 h-full w-full scale-105 object-cover animate-[kenburns_28s_ease-in-out_infinite_alternate] motion-reduce:animate-none"
@@ -282,6 +282,9 @@ export default function Landing() {
           >
             {BRAND}
           </h1>
+          <p className="mt-2 font-serif text-[17px] italic text-white/80" style={{ letterSpacing: '2px' }}>
+            {BRAND_TAGLINE}
+          </p>
           <p className="mt-4 text-[13px] uppercase tracking-[0.3em] text-white/75">
             {t('Три банкетных ресторана · Астана')}
           </p>
@@ -491,7 +494,7 @@ export default function Landing() {
             <p className="font-serif text-[18px] italic leading-relaxed text-[#F5F0E8]/85">
               {t('«Каждый той мы делаем как для своей семьи — поэтому к нам возвращаются со следующим поколением.»')}
             </p>
-            <p className="mt-3 text-[11px] uppercase tracking-[0.2em]" style={{ color: GOLD }}>{t('Команда Toi Group')}</p>
+            <p className="mt-3 text-[11px] uppercase tracking-[0.2em]" style={{ color: GOLD }}>{t('Команда Shine project')}</p>
           </div>
         </div>
 
@@ -532,7 +535,7 @@ export default function Landing() {
           <h2 className="mt-4 font-serif text-4xl font-medium text-white lg:text-6xl">{t('Ваш той — наша работа')}</h2>
           <GoldLine className="mt-7" />
           <p className="mx-auto mt-8 max-w-xl text-[15.5px] font-light leading-[1.9] text-white/85">
-            {t('Семь залов в трех ресторанах — от камерного зала на сорок гостей до Большого зала Nur Hall на двести пятьдесят. Банкетное меню с ценой за место, свой дастархан, сцена, подиум для молодоженов и команда, которая ведет вечер.')}
+            {t('Семь залов в трех ресторанах — от камерного зала на сорок гостей до Большого зала Absent на двести пятьдесят. Банкетное меню с ценой за место, свой дастархан, сцена, подиум для молодоженов и команда, которая ведет вечер.')}
           </p>
           <p className="mt-7 text-[12.5px] uppercase tracking-[0.2em] text-white/60">
             {t('Свадьбы · Кудалык · Юбилеи · Беташар · Ас')}

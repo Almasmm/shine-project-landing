@@ -12,25 +12,32 @@ use App\Models\Warehouse;
 use Illuminate\Database\Seeder;
 
 /**
- * Сеть банкетных ресторанов в Астане: Nur Hall, Diamond, Qurmet.
- * Все данные — вымышленное демо.
+ * Сеть банкетных ресторанов в Астане: Absent, Diamond, Qurmet (§1 ТЗ).
+ * Одно юридическое лицо — «Shine project by Nurakhmetova»: кассы и
+ * отчетность не разделяются.
  */
 class CoreSeeder extends Seeder
 {
     public function run(): void
     {
         $company = Company::create([
-            'name' => 'Той Групп Астана',
-            'legal_name' => 'ТОО «Той Групп Астана» (демо-компания)',
+            'name' => 'Shine project',
+            'legal_name' => 'Shine project by Nurakhmetova',
             'tax_id' => '000000000000',
             'phone' => '+7 (7172) 00-00-00',
-            'email' => 'hello@toi-group.example',
-            'address' => 'г. Астана, пр. Мангилик Ел, 30 (демо-адрес)',
+            'email' => 'hello@shineproject.kz',
+            'address' => 'г. Астана',
             'settings' => [
-                'service_charge_percent' => 10,        // сервисный сбор — в кассу ресторана
+                'brand_tagline' => 'By Nurakhmetova',   // подпись под названием сети (§1 ТЗ)
+                'service_charge_percent' => 10,        // обслуживание 10% — в кассу ресторана
+                'service_fee_amount' => 10000,         // сервисный сбор 10 000 ₸ (Этап 7 ТЗ)
                 'booking_gap_minutes' => 60,           // технический перерыв между событиями зала
                 'discount_approval_percent' => 10,     // скидка выше — только владелец
                 'expense_approval_threshold' => 500000, // крупный расход — одобрение владельца
+                // Контроль задатков и предоплат (новое ТЗ):
+                'min_deposit' => 50000,                // задаток 50 000 – 100 000 ₸
+                'prepayment_percent' => 50,            // 50% от суммы банкета на закуп
+                'prepayment_days' => 14,               // за 2 недели — красное напоминание
             ],
         ]);
 
@@ -48,20 +55,33 @@ class CoreSeeder extends Seeder
             ]);
         }
 
+        // §2.4 ТЗ: базовые и дополнительные статьи расходов ресторана.
+        // Список открытый — администратор заводит свою статью в любой месяц.
         $expense = [
             ['Продукты и напитки', 'products', 'operating'],
             ['Аренда', 'rent', 'operating'],
             ['Фонд оплаты труда', 'payroll', 'operating'],
             ['Официанты (банкетные)', 'waiters', 'operating'],
             ['Коммунальные услуги', 'utilities', 'operating'],
-            ['Маркетинг', 'marketing', 'operating'],
+            ['Маркетинг и таргет', 'marketing', 'operating'],
             ['Ремонт и обслуживание', 'repair', 'operating'],
             ['Доставка и закуп (транспорт)', 'delivery', 'operating'],
             ['Прачечная и текстиль', 'laundry', 'operating'],
             ['Хозтовары и клининг', 'cleaning', 'operating'],
             ['Налоги', 'taxes', 'operating'],
             ['Оборудование', 'equipment', 'investing'],
-            ['Прочие расходы', 'other', 'operating'],
+            // Прочие базовые расходы (§2.4 ТЗ)
+            ['Магазин', 'shop', 'operating'],
+            ['Выпечка', 'bakery', 'operating'],
+            ['Надпись', 'lettering', 'operating'],
+            ['Вода', 'water', 'operating'],
+            ['Такчи', 'takshi', 'operating'],
+            ['Микрозелень', 'microgreens', 'operating'],
+            // Прочие дополнительные расходы (§2.4 ТЗ)
+            ['Септик', 'septic', 'operating'],
+            ['Мусор', 'garbage', 'operating'],
+            ['Крот (пробивка септика)', 'drain_cleaning', 'operating'],
+            ['Прочие расходы (форс-мажор)', 'other', 'operating'],
         ];
         foreach ($expense as $i => [$name, $slug, $section]) {
             TransactionCategory::create([
@@ -75,17 +95,17 @@ class CoreSeeder extends Seeder
 
         $restaurants = [
             [
-                'name' => 'Nur Hall',
-                'slug' => 'nur-hall',
+                'name' => 'Absent',
+                'slug' => 'absent',
                 'concept' => 'Банкетный ресторан премиум-класса',
                 'cuisine' => 'Казахская и европейская кухня',
                 'short_description' => 'Флагманский банкетный зал сети: свадьбы до 250 гостей, панорамный купол и сцена.',
-                'description' => "Nur Hall — флагман сети. Большой зал с панорамным куполом, профессиональной сценой, LED-экраном и гардеробом на 300 гостей.\n\nЗдесь проходят самые масштабные тои города: свадьбы, юбилеи, кудалык. Собственная кухня работает и в казахской, и в европейской традиции.",
-                'address' => 'пр. Туран, 55',
-                'district' => 'Есильский район',
+                'description' => "Absent — флагман сети. Большой зал с панорамным куполом, профессиональной сценой, LED-экраном и гардеробом на 300 гостей.\n\nЗдесь проходят самые масштабные тои города: свадьбы, юбилеи, кудалык. Собственная кухня работает и в казахской, и в европейской традиции.",
+                'address' => 'улица Ертис, 29',
+                'district' => 'Алматинский район',
                 'phone' => '+7 (7172) 00-01-01',
-                'email' => 'nurhall@toi-group.example',
-                'gis_url' => 'https://go.2gis.com/nurhall-demo',
+                'email' => 'absent@shineproject.kz',
+                'gis_url' => 'https://go.2gis.com/20F4N',
                 'seats_per_table' => 12,
                 'capacity' => 330,
                 'average_check' => 15000,
@@ -94,9 +114,9 @@ class CoreSeeder extends Seeder
                 'cover' => 'photo-1519225421980-715cb0215aed',
                 'gallery' => ['photo-1519167758481-83f550bb49b3', 'photo-1464366400600-7168b8af9bc3', 'photo-1478146896981-b80fe463b330', 'photo-1529636798458-92182e662485'],
                 'spaces' => [
-                    // [название, описание, вместимость, минимум гостей, столов, фото]
-                    ['Большой зал', 'Главный зал с куполом, сценой и LED-экраном. Свадьбы и юбилеи до 250 гостей.', 250, 80, 21, 'photo-1519225421980-715cb0215aed'],
-                    ['Малый зал', 'Камерный зал для кудалык, юбилеев и поминальных обедов.', 80, 30, 7, 'photo-1464366400600-7168b8af9bc3'],
+                    // [название, описание, вместимость, минимум, столов, фото, потолок Ас, потолок банкета]
+                    ['Большой зал', 'Главный зал с куполом, сценой и LED-экраном. Свадьбы и юбилеи до 250 гостей.', 250, 80, 21, 'photo-1519225421980-715cb0215aed', 300, 250],
+                    ['Малый зал', 'Камерный зал для кудалык, юбилеев и поминальных обедов.', 80, 30, 7, 'photo-1464366400600-7168b8af9bc3', 100, 80],
                 ],
                 'sort' => 1,
             ],
@@ -107,11 +127,11 @@ class CoreSeeder extends Seeder
                 'cuisine' => 'Казахская и европейская кухня',
                 'short_description' => 'Три зала — Big, Gold и Silver: от семейного ужина на 40 гостей до свадьбы на 200.',
                 'description' => "Diamond — три зала под одним куполом: Big на 200 гостей для больших торжеств, Gold на 60 для юбилеев и кудалык, Silver на 40 для семейных событий и Ас.\n\nЗалы работают независимо: три события могут идти одновременно, у каждого зала свой вход и своя команда официантов.",
-                'address' => 'ул. Сыганак, 18',
-                'district' => 'Есильский район',
+                'address' => 'Baganaly, 24',
+                'district' => 'Алматинский район',
                 'phone' => '+7 (7172) 00-02-02',
-                'email' => 'diamond@toi-group.example',
-                'gis_url' => 'https://go.2gis.com/diamond-demo',
+                'email' => 'diamond@shineproject.kz',
+                'gis_url' => 'https://go.2gis.com/BpqY4',
                 'seats_per_table' => 14,
                 'capacity' => 300,
                 'average_check' => 13000,
@@ -120,9 +140,9 @@ class CoreSeeder extends Seeder
                 'cover' => 'photo-1519167758481-83f550bb49b3',
                 'gallery' => ['photo-1519225421980-715cb0215aed', 'photo-1478146896981-b80fe463b330', 'photo-1522413452208-996ff3f3e740', 'photo-1529636798458-92182e662485'],
                 'spaces' => [
-                    ['Big', 'Большой зал: свадьбы и корпоративы до 200 гостей, сцена и танцпол.', 200, 70, 15, 'photo-1519225421980-715cb0215aed'],
-                    ['Gold', 'Средний зал в золотых тонах: юбилеи и кудалык до 60 гостей.', 60, 20, 5, 'photo-1478146896981-b80fe463b330'],
-                    ['Silver', 'Малый зал: семейные события и Ас до 40 гостей.', 40, 12, 3, 'photo-1464366400600-7168b8af9bc3'],
+                    ['Big', 'Большой зал: свадьбы и корпоративы до 200 гостей, сцена и танцпол.', 200, 70, 15, 'photo-1519225421980-715cb0215aed', 240, 200],
+                    ['Gold', 'Средний зал в золотых тонах: юбилеи и кудалык до 60 гостей.', 60, 20, 5, 'photo-1478146896981-b80fe463b330', 80, 60],
+                    ['Silver', 'Малый зал: семейные события и Ас до 40 гостей.', 40, 12, 3, 'photo-1464366400600-7168b8af9bc3', 60, 40],
                 ],
                 'sort' => 2,
             ],
@@ -133,11 +153,11 @@ class CoreSeeder extends Seeder
                 'cuisine' => 'Казахская кухня',
                 'short_description' => 'Той-даcтархан по всем традициям: бешбармак, казы и живая домбра.',
                 'description' => "Qurmet — дом казахских традиций. Той-даcтархан накрывается по всем правилам: бешбармак из конины, казы собственного посола, баурсаки из печи.\n\nБольшой зал принимает свадьбы и юбилеи до 180 гостей, малый — кудалык, беташар и поминальные обеды.",
-                'address' => 'ул. Кенесары, 42',
+                'address' => 'улица Кызбел, 4',
                 'district' => 'Сарыаркинский район',
                 'phone' => '+7 (7172) 00-03-03',
-                'email' => 'qurmet@toi-group.example',
-                'gis_url' => 'https://go.2gis.com/qurmet-demo',
+                'email' => 'qurmet@shineproject.kz',
+                'gis_url' => 'https://go.2gis.com/L0yrH',
                 'seats_per_table' => 12,
                 'capacity' => 240,
                 'average_check' => 11000,
@@ -146,8 +166,8 @@ class CoreSeeder extends Seeder
                 'cover' => 'photo-1478146896981-b80fe463b330',
                 'gallery' => ['photo-1519167758481-83f550bb49b3', 'photo-1519225421980-715cb0215aed', 'photo-1522413452208-996ff3f3e740', 'photo-1464366400600-7168b8af9bc3'],
                 'spaces' => [
-                    ['Той залы', 'Главный зал: свадьбы, юбилеи, беташар до 180 гостей.', 180, 60, 15, 'photo-1519225421980-715cb0215aed'],
-                    ['Кіші зал', 'Малый зал: кудалык и Ас до 60 гостей.', 60, 20, 5, 'photo-1464366400600-7168b8af9bc3'],
+                    ['Той залы', 'Главный зал: свадьбы, юбилеи, беташар до 180 гостей.', 180, 60, 15, 'photo-1519225421980-715cb0215aed', 220, 180],
+                    ['Кіші зал', 'Малый зал: кудалык и Ас до 60 гостей.', 60, 20, 5, 'photo-1464366400600-7168b8af9bc3', 80, 60],
                 ],
                 'sort' => 3,
             ],
@@ -187,12 +207,16 @@ class CoreSeeder extends Seeder
                 'sort_order' => $data['sort'],
             ]);
 
-            foreach ($data['spaces'] as [$name, $description, $capacity, $min, $tables, $image]) {
+            foreach ($data['spaces'] as [$name, $description, $capacity, $min, $tables, $image, $capAs, $capBanquet]) {
                 EventSpace::create([
                     'restaurant_id' => $restaurant->id,
                     'name' => $name,
                     'description' => $description,
-                    'capacity' => $capacity,
+                    'capacity' => max($capacity, $capAs),
+                    // §3 ТЗ: на поминки зал вмещает больше — стол ставится
+                    // плотнее, подиума и танцпола нет.
+                    'capacity_memorial' => $capAs,
+                    'capacity_banquet' => $capBanquet,
                     'minimum_guests' => $min,
                     'tables_count' => $tables,
                     'image' => $img($image),
@@ -235,7 +259,7 @@ class CoreSeeder extends Seeder
         User::create([
             'company_id' => $company->id,
             'name' => 'Нурлан Абенов',
-            'email' => 'owner@toi.kz',
+            'email' => 'owner@shineproject.kz',
             'password' => 'password',
             'role' => 'OWNER',
             'position' => 'Владелец сети',
@@ -243,9 +267,9 @@ class CoreSeeder extends Seeder
         ]);
 
         $admins = [
-            ['Айгерим Сапарова', 'admin.nurhall@toi.kz', 'nur-hall', '+7 (701) 000-00-02'],
-            ['Тимур Жаксылыков', 'admin.diamond@toi.kz', 'diamond', '+7 (701) 000-00-03'],
-            ['Динара Ешимова', 'admin.qurmet@toi.kz', 'qurmet', '+7 (701) 000-00-04'],
+            ['Айгерим Сапарова', 'admin.absent@shineproject.kz', 'absent', '+7 (701) 000-00-02'],
+            ['Тимур Жаксылыков', 'admin.diamond@shineproject.kz', 'diamond', '+7 (701) 000-00-03'],
+            ['Динара Ешимова', 'admin.qurmet@shineproject.kz', 'qurmet', '+7 (701) 000-00-04'],
         ];
         foreach ($admins as [$name, $email, $slug, $phone]) {
             $admin = User::create([

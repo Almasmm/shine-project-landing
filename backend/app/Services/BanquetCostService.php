@@ -65,14 +65,21 @@ class BanquetCostService
             $ingredients = [];
             foreach ($dish->recipeItems as $ri) {
                 $price = (string) ($ri->product?->avg_price ?? 0);
-                $qty = (string) $ri->quantity;
-                $unitCost = bcadd($unitCost, bcmul($qty, $price, 4), 4);
+                // Норма — чистый вес на порцию; ресторан платит за грязный
+                // («чистыми 800 граммов на стол — с учетом грязного веса
+                // это 1 килограмм», ТЗ, Блок 3).
+                $netQty = (float) $ri->quantity;
+                $grossQty = $ri->grossQuantity();
+                $unitCost = bcadd($unitCost, bcmul((string) $grossQty, $price, 4), 4);
                 $ingredients[] = [
                     'product_id' => $ri->product_id,
                     'name' => $ri->product?->name,
                     'unit' => $ri->product?->unit,
-                    'qty_per_serving' => (float) $ri->quantity,
-                    'qty_total' => round((float) $ri->quantity * $servings, 3),
+                    'qty_per_serving' => $netQty,
+                    'gross_per_serving' => $grossQty,
+                    'waste_percent' => (float) $ri->waste_percent,
+                    'qty_net_total' => round($netQty * $servings, 3),
+                    'qty_total' => round($grossQty * $servings, 3),
                     'avg_price' => (float) $price,
                 ];
             }
