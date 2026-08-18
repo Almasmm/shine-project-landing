@@ -388,6 +388,18 @@ export default function RestaurantPage() {
               <GoldLine className="mt-7" />
               <div className="mt-8 flex flex-col items-center gap-2 text-[13.5px] font-light text-[#1a1917]/70">
                 <p className="flex items-center gap-2"><MapPin className="h-4 w-4" style={{ color: GOLD }} /> {r.address}</p>
+                {/* Клиенты приходят из 2ГИС — даем прямую ссылку на карточку зала (§1 ТЗ) */}
+                {r.gis_url && (
+                  <a
+                    href={r.gis_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[12.5px] uppercase tracking-[0.15em] transition-colors hover:text-[#1a1917]"
+                    style={{ color: GOLD_DEEP }}
+                  >
+                    {t('Открыть в 2ГИС')}
+                  </a>
+                )}
                 <p className="flex items-center gap-2">
                   <Phone className="h-4 w-4" style={{ color: GOLD }} />
                   <a href={`tel:${(r.phone || '').replace(/[^\d+]/g, '')}`} className="transition-colors hover:text-[#1a1917]">

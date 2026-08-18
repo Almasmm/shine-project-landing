@@ -50,6 +50,9 @@ class PublicRestaurantController extends Controller
                 'name' => $s->name,
                 'description' => $s->description,
                 'capacity' => $s->capacity,
+                // §3 ТЗ: у зала разный потолок на поминки (Ас) и на банкет.
+                'capacity_memorial' => $s->capacity_memorial ?: $s->capacity,
+                'capacity_banquet' => $s->capacity_banquet ?: $s->capacity,
                 'minimum_guests' => $s->minimum_guests,
                 'image' => $s->image,
             ]),
@@ -122,6 +125,8 @@ class PublicRestaurantController extends Controller
             'address' => $r->address,
             'district' => $r->district,
             'phone' => $r->phone,
+            // Ссылка 2ГИС по каждому ресторану (§1 ТЗ) — клиенты приходят из 2ГИС.
+            'gis_url' => $r->gis_url,
             'capacity' => $r->capacity,
             'average_check' => (float) $r->average_check,
             'cover_image' => $r->cover_image,
