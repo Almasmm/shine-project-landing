@@ -398,7 +398,11 @@ class BanquetHistorySeeder extends Seeder
         $method = 'cash';
         $account = $method === 'cash' && $cash ? $cash : $this->bank;
 
+        // Платёж клиента — движение денег. Выручка признаётся отдельно,
+        // датой мероприятия: иначе задаток за будущую свадьбу попал бы
+        // в прибыль месяца, в котором свадьбы ещё не было.
         $tx = Transaction::create([
+            ...\App\Support\LedgerEvent::flags(\App\Support\LedgerEvent::CLIENT_PAYMENT),
             'company_id' => $booking->company_id,
             'restaurant_id' => $booking->restaurant_id,
             'account_id' => $account->id,
@@ -1028,6 +1032,32 @@ class BanquetHistorySeeder extends Seeder
             foreach ($bookings as $booking) {
                 $costs->recogniseStaffAccrual($booking);
             }
+
+            // Отмену датируем реалистично: клиент отказывается за несколько
+            // дней до события, а не все разом сегодня. Дата отмены — она же
+            // дата признания удержанного задатка.
+            EventBooking::where('restaurant_id', $restaurant->id)
+                ->where('status', 'CANCELLED')
+                ->get()
+                ->each(function (EventBooking $b) {
+                    $cancelledAt = $b->date->copy()->subDays(mt_rand(2, 20));
+                    if ($cancelledAt->isFuture()) {
+                        $cancelledAt = now()->subDays(mt_rand(0, 5));
+                    }
+                    $b->timestamps = false;
+                    $b->update(['updated_at' => $cancelledAt]);
+                    $b->timestamps = true;
+                });
+
+            // Выручка признаётся датой мероприятия, платежи остаются кассой.
+            // Отменённые дают доход удержанным задатком датой отмены.
+            EventBooking::where('restaurant_id', $restaurant->id)
+                ->whereIn('status', ['CONFIRMED', 'COMPLETED', 'CANCELLED'])
+                ->chunkById(300, function ($chunk) use ($costs) {
+                    foreach ($chunk as $booking) {
+                        $costs->recogniseRevenue($booking);
+                    }
+                });
         }
     }
 
