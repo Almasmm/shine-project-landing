@@ -26,7 +26,6 @@ const NAV = [
   { to: '/dashboard/payment-control', label: 'Задатки и оплаты', icon: CircleDollarSign, permission: 'view_events' },
   { to: '/dashboard/tasks', label: 'Задачи от владельца', icon: ClipboardCheck, permission: 'view_events' },
   { to: '/dashboard/banquet-menus', label: 'Банкетные меню', icon: ChefHat, permission: 'view_events' },
-  { to: '/dashboard/banquet-reports', label: 'Отчеты банкетов', icon: FileBarChart, permission: 'view_reports' },
   { divider: 'Финансы' },
   // Доходы, расходы, долги и движение денег — вкладки одного экрана:
   // чистая прибыль должна читаться сразу, без счета в уме.

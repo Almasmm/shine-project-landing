@@ -10,6 +10,7 @@ import { money } from '@/lib/format'
 import { cn, EVENT_SOURCES } from '@/lib/utils'
 import { useI18n, tr } from '@/lib/i18n'
 import AdCampaigns from './AdCampaigns'
+import { ReportsTable, CancelledTable } from './BanquetReports'
 
 /*
  * Панель владельца (§6.3): читаемые метрики, не стена графиков.
@@ -118,6 +119,25 @@ export default function OwnerPanel() {
           <LoadingState rows={4} />
         )}
       </Card>
+
+      {/*
+        * Очередь отчетов и отмененные мероприятия (§13.5, §14 ТЗ) переехали
+        * сюда с отдельной страницы: и то, и другое владелец смотрит здесь,
+        * а сам отчет живет в карточке мероприятия.
+        */}
+      <ReportsTable queueOnly />
+
+      <div className="space-y-3">
+        <div>
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-walnut">
+            {tr('Отмененные мероприятия')}
+          </p>
+          <p className="mt-0.5 text-[11.5px] text-mist">
+            {tr('Удержанный задаток, фактические потери и итог по каждому отмененному событию')}
+          </p>
+        </div>
+        <CancelledTable />
+      </div>
 
       {/* Рестораны и залы */}
       <div className="grid gap-4 xl:grid-cols-2">

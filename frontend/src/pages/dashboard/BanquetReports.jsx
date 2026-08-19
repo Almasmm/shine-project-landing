@@ -6,7 +6,7 @@ import { useFilters } from '@/context/FiltersContext'
 import { useAuth } from '@/context/AuthContext'
 import { Money } from '@/components/dashboard'
 import { Card, Table, Th, Td, Button, Select, Dialog, Field, Input, Badge, Pagination, LoadingState, EmptyState, ErrorState, Segmented } from '@/components/ui'
-import { formatDate } from '@/lib/format'
+import { formatDate, money } from '@/lib/format'
 import { EVENT_TYPES } from '@/lib/utils'
 import ExportButton from '@/components/ExportButton'
 
@@ -58,7 +58,12 @@ export default function BanquetReports() {
   )
 }
 
-function ReportsTable() {
+/*
+ * `queueOnly` — режим блока панели владельца: только очередь на
+ * утверждение, без фильтра статуса. Отдельная страница отчетов ушла из
+ * навигации, сам отчет живет в карточке мероприятия.
+ */
+export function ReportsTable({ queueOnly = false }) {
   const { params } = useFilters()
   const { can } = useAuth()
   const qc = useQueryClient()
@@ -66,7 +71,11 @@ function ReportsTable() {
   const [status, setStatus] = useState('')
   const [reopenFor, setReopenFor] = useState(null)
 
-  const listParams = { restaurant_id: params.restaurant_id, page, status: status || undefined }
+  const listParams = {
+    restaurant_id: params.restaurant_id,
+    page,
+    status: queueOnly ? 'SUBMITTED' : status || undefined,
+  }
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['banquet-reports', listParams],
@@ -92,17 +101,28 @@ function ReportsTable() {
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-3 px-6 pb-2 pt-5">
-        <Select className="max-w-[220px]" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
-          <option value="">{tr('Все статусы')}</option>
-          {Object.entries(REPORT_STATUSES).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
-        </Select>
+        {queueOnly ? (
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-walnut">
+            {tr('Очередь на утверждение')}
+          </p>
+        ) : (
+          <Select className="max-w-[220px]" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
+            <option value="">{tr('Все статусы')}</option>
+            {Object.entries(REPORT_STATUSES).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
+          </Select>
+        )}
         <div className="ml-auto"><ExportButton dataset="banquet-reports" /></div>
       </div>
 
       {isLoading ? (
         <LoadingState rows={8} />
       ) : !data?.data?.length ? (
-        <EmptyState title={tr('Отчетов нет')} description="Отчет собирается из карточки банкета кнопкой «Собрать отчет»." />
+        <EmptyState
+          title={tr(queueOnly ? 'Очередь пуста' : 'Отчетов нет')}
+          description={queueOnly
+            ? 'Отчеты, отправленные администраторами на утверждение, появятся здесь.'
+            : 'Отчет собирается из карточки банкета кнопкой «Собрать отчет».'}
+        />
       ) : (
         <>
           <Table>
@@ -211,7 +231,7 @@ function ReopenDialog({ report, loading, onClose, onConfirm }) {
 }
 
 /* Отмененные события: удержанные депозиты — доход, потери — честно (§5.11). */
-function CancelledTable() {
+export function CancelledTable() {
   const { params } = useFilters()
 
   const { data, isLoading, isError, refetch } = useQuery({
