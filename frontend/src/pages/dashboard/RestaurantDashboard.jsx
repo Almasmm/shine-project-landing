@@ -61,20 +61,36 @@ export default function RestaurantDashboard() {
         <KpiCard label="Средний чек" value={cur?.average_check} previous={prev?.average_check} loading={isLoading} />
       </div>
 
-      {/* Operational ratios */}
+      {/* Операционные показатели */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         {[
-          ['Маржа', perf ? pct(perf.margin) : '—', (perf?.margin ?? 0) < 10],
-          ['Food Cost %', perf ? pct(perf.food_cost_percent) : '—', (perf?.food_cost_percent ?? 0) > 40],
-          ['ФОТ %', perf ? pct(perf.payroll_percent) : '—', (perf?.payroll_percent ?? 0) > 32],
-          ['Списания %', perf ? pct(perf.write_offs_percent) : '—', (perf?.write_offs_percent ?? 0) > 2],
-          ['Заказы', perf?.orders?.toLocaleString('ru-RU') ?? '—', false],
-          ['Гости', perf?.guests?.toLocaleString('ru-RU') ?? '—', false],
-        ].map(([label, value, warn]) => (
+          ['Маржа', perf ? pct(perf.margin) : '—', (perf?.margin ?? 0) < 10, null],
+          ['Food Cost %', perf ? pct(perf.food_cost_percent) : '—', (perf?.food_cost_percent ?? 0) > 40, null],
+          /*
+           * ФОТ — вся стоимость людей: оклады штата плюс сдельные официанты
+           * и повара. На банкетной площадке сдельные и есть основная часть,
+           * поэтому разбивка стоит рядом с цифрой, а не вместо неё.
+           */
+          [
+            'ФОТ %',
+            perf ? pct(perf.payroll_percent) : '—',
+            (perf?.payroll_percent ?? 0) > 32,
+            perf && (
+              <>
+                <span className="block">оклады {money(perf.payroll_salary, { compact: true })}</span>
+                <span className="block">сдельные {money(perf.payroll_piece_rate, { compact: true })}</span>
+              </>
+            ),
+          ],
+          ['Списания %', perf ? pct(perf.write_offs_percent) : '—', (perf?.write_offs_percent ?? 0) > 2, null],
+          ['Мероприятий', perf?.events?.toLocaleString('ru-RU') ?? '—', false, null],
+          ['Гости', perf?.guests?.toLocaleString('ru-RU') ?? '—', false, null],
+        ].map(([label, value, warn, breakdown]) => (
           <Card key={label} className={warn ? 'border-loss/30 bg-loss-soft/30 p-4' : 'p-4'}>
             <p className="text-[11.5px] uppercase tracking-wider text-stone">{label}</p>
             <p className={`tabular-nums mt-1 text-xl font-bold ${warn ? 'text-loss' : 'text-espresso'}`}>{value}</p>
             {warn && <p className="mt-0.5 text-[11px] text-loss">выше нормы</p>}
+            {breakdown && <p className="tabular-nums mt-1 text-[11px] leading-snug text-mist">{breakdown}</p>}
           </Card>
         ))}
       </div>

@@ -183,10 +183,24 @@ class ReportService
             ->selectRaw('restaurant_id, COALESCE(SUM(amount),0) as v')
             ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
 
-        $payrollAgg = Transaction::where('type', 'expense')->affectingProfit()
+        /*
+          * ФОТ — это все люди, а не только штат. На банкетной площадке
+          * основные затраты на персонал сдельные: официанты по сменам и
+          * повара по ставке за гостя. Метрика, показывающая одни оклады,
+          * отвечает не на тот вопрос, который владелец задаёт, глядя на
+          * эту строку; разбивка остаётся рядом.
+          */
+        $salaryAgg = Transaction::where('type', 'expense')->affectingProfit()
             ->whereIn('restaurant_id', $restaurantIds)
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->whereHas('category', fn ($q) => $q->where('slug', 'payroll'))
+            ->selectRaw('restaurant_id, COALESCE(SUM(amount),0) as v')
+            ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
+
+        $pieceRateAgg = Transaction::where('type', 'expense')->affectingProfit()
+            ->whereIn('restaurant_id', $restaurantIds)
+            ->whereBetween('date', [$period->fromDate(), $period->toDate()])
+            ->whereHas('category', fn ($q) => $q->whereIn('slug', ['waiters', 'cooks']))
             ->selectRaw('restaurant_id, COALESCE(SUM(amount),0) as v')
             ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
 
@@ -195,14 +209,16 @@ class ReportService
             ->selectRaw('restaurant_id, COALESCE(SUM(total_cost),0) as v')
             ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
 
-        return $restaurants->map(function ($r) use ($paymentAgg, $eventAgg, $prevAgg, $expenseAgg, $foodCostAgg, $payrollAgg, $writeOffAgg) {
+        return $restaurants->map(function ($r) use ($paymentAgg, $eventAgg, $prevAgg, $expenseAgg, $foodCostAgg, $salaryAgg, $pieceRateAgg, $writeOffAgg) {
             $revenue = (float) ($paymentAgg[$r->id]->revenue ?? 0);
             $expenses = (float) ($expenseAgg[$r->id]->expenses ?? 0);
             $prevRevenue = (float) ($prevAgg[$r->id]->revenue ?? 0);
             $events = (int) ($eventAgg[$r->id]->events_count ?? 0);
             $guests = (int) ($eventAgg[$r->id]->guests ?? 0);
             $foodCost = (float) ($foodCostAgg[$r->id]->v ?? 0);
-            $payroll = (float) ($payrollAgg[$r->id]->v ?? 0);
+            $salary = (float) ($salaryAgg[$r->id]->v ?? 0);
+            $pieceRate = (float) ($pieceRateAgg[$r->id]->v ?? 0);
+            $payroll = $salary + $pieceRate;
             $writeOffs = (float) ($writeOffAgg[$r->id]->v ?? 0);
             $profit = $revenue - $expenses;
 
@@ -221,6 +237,9 @@ class ReportService
                 'guests' => $guests,
                 'average_check' => $events > 0 ? round($revenue / $events, 2) : 0,
                 'food_cost_percent' => $revenue > 0 ? round($foodCost / $revenue * 100, 1) : 0,
+                'payroll' => round($payroll, 2),
+                'payroll_salary' => round($salary, 2),
+                'payroll_piece_rate' => round($pieceRate, 2),
                 'payroll_percent' => $revenue > 0 ? round($payroll / $revenue * 100, 1) : 0,
                 'write_offs' => round($writeOffs, 2),
                 'write_offs_percent' => $revenue > 0 ? round($writeOffs / $revenue * 100, 1) : 0,
