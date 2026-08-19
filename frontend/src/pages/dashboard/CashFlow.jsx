@@ -73,7 +73,7 @@ const SECTIONS = {
   financing: 'Финансовая деятельность',
 }
 
-export default function CashFlow() {
+export default function CashFlow({ embedded = false }) {
   const { params } = useFilters()
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -87,12 +87,18 @@ export default function CashFlow() {
     <div className="space-y-6">
       <div>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="font-serif text-[30px] font-medium text-espresso">Движение денежных средств</h1>
-            <p className="mt-1 text-[13.5px] text-stone">
+          {embedded ? (
+            <p className="text-[13.5px] text-stone">
               {data ? `${formatDateShort(data.period.from)} — ${formatDateShort(data.period.to)}` : 'Загрузка...'}
             </p>
-          </div>
+          ) : (
+            <div>
+              <h1 className="font-serif text-[30px] font-medium text-espresso">Движение денежных средств</h1>
+              <p className="mt-1 text-[13.5px] text-stone">
+                {data ? `${formatDateShort(data.period.from)} — ${formatDateShort(data.period.to)}` : 'Загрузка...'}
+              </p>
+            </div>
+          )}
           <ExportButton dataset="cash-flow" />
         </div>
       </div>

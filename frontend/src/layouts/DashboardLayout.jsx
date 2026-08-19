@@ -2,11 +2,11 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  LayoutDashboard, Store, CalendarRange, Receipt, Banknote, ArrowDownToLine, ArrowUpFromLine,
-  BarChart3, Waves, Landmark, Boxes, ShoppingCart, Truck, ChefHat, Trash2,
-  Users, Wallet, Scale, FileBarChart, Bell, Settings, Search, Menu as MenuIcon,
-  X, LogOut, ChevronDown, ArrowLeftRight, Check, PanelLeftClose, PanelLeft,
-  Moon, Sun, Plus, CalendarDays, ClipboardList, HandCoins, ClipboardCheck, CircleDollarSign, Megaphone, Tags,
+  LayoutDashboard, Store, CalendarRange, Banknote, ArrowUpFromLine,
+  BarChart3, Landmark, Boxes, ShoppingCart, Truck, ChefHat, Trash2,
+  Users, FileBarChart, Bell, Settings, Search, Menu as MenuIcon,
+  X, LogOut, ChevronDown, Check, PanelLeftClose, PanelLeft,
+  Moon, Sun, Plus, CalendarDays, ClipboardList, HandCoins, ClipboardCheck, CircleDollarSign,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -28,31 +28,27 @@ const NAV = [
   { to: '/dashboard/banquet-menus', label: 'Банкетные меню', icon: ChefHat, permission: 'view_events' },
   { to: '/dashboard/banquet-reports', label: 'Отчеты банкетов', icon: FileBarChart, permission: 'view_reports' },
   { divider: 'Финансы' },
-  // POS-модуль «Продажи» заморожен: банкетный бизнес работает по броням.
-  // Кассовые смены остаются как учет наличности ресторана.
-  { to: '/dashboard/shifts', label: 'Кассовые смены', icon: Banknote, permission: 'view_finance' },
-  { to: '/dashboard/income', label: 'Доходы', icon: ArrowDownToLine, permission: 'view_finance' },
-  { to: '/dashboard/expenses', label: 'Расходы', icon: ArrowUpFromLine, permission: 'view_finance' },
+  // Доходы, расходы, долги и движение денег — вкладки одного экрана:
+  // чистая прибыль должна читаться сразу, без счета в уме.
+  { to: '/dashboard/finance', label: 'Финансы', icon: Banknote, permission: 'view_finance' },
   { to: '/dashboard/pnl', label: 'P&L', icon: BarChart3, permission: 'view_reports' },
-  { to: '/dashboard/cash-flow', label: 'Движение денег', icon: Waves, permission: 'view_reports' },
   { to: '/dashboard/accounts', label: 'Счета', icon: Landmark, permission: 'view_finance' },
-  { to: '/dashboard/debts', label: 'Задолженности', icon: Scale, permission: 'view_finance' },
   { divider: 'Операции' },
+  // Склад собрал продукты, имущество, движения, инвентаризации и
+  // перемещения между ресторанами сети.
   { to: '/dashboard/inventory', label: 'Склад', icon: Boxes, permission: 'view_inventory' },
   { to: '/dashboard/purchases', label: 'Закупки', icon: ShoppingCart, permission: 'view_inventory' },
-  { to: '/dashboard/transfers', label: 'Перемещения', icon: ArrowLeftRight, permission: 'view_inventory' },
   { to: '/dashboard/suppliers', label: 'Поставщики', icon: Truck, permission: 'view_inventory' },
   { to: '/dashboard/menu', label: 'Меню и Food Cost', icon: ChefHat, permission: 'view_inventory' },
-  { to: '/dashboard/assets', label: 'Имущество', icon: Boxes, permission: 'view_inventory' },
   { to: '/dashboard/write-offs', label: 'Списания', icon: Trash2, permission: 'view_inventory' },
   { divider: 'Команда' },
-  { to: '/dashboard/waiters', label: 'Официанты', icon: HandCoins, permission: 'view_hr' },
-  { to: '/dashboard/employees', label: 'Сотрудники', icon: Users, permission: 'view_hr' },
-  { to: '/dashboard/payroll', label: 'Зарплаты', icon: Wallet, permission: 'view_hr' },
+  // Официанты, штат и ведомость выплат — вкладки одного экрана.
+  { to: '/dashboard/team', label: 'Команда', icon: Users, permission: 'view_hr' },
   { divider: 'Управление' },
   { to: '/dashboard/reports', label: 'Отчеты', icon: FileBarChart, permission: 'view_reports' },
   { to: '/dashboard/settings', label: 'Настройки', icon: Settings },
 ]
+
 
 export default function DashboardLayout() {
   const { t } = useI18n()

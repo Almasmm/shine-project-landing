@@ -20,7 +20,7 @@ const STATUS = {
   CANCELLED: { label: 'Отменено', tone: 'red', next: [] },
 }
 
-export default function Transfers() {
+export default function Transfers({ embedded = false }) {
   const { can } = useAuth()
   const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
@@ -36,12 +36,18 @@ export default function Transfers() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-[30px] font-medium text-espresso">Перемещения</h1>
-          <p className="mt-1 text-[13.5px] text-stone">Движение запасов между центральным складом и ресторанами</p>
-        </div>
+        {embedded ? (
+          <p className="text-[13.5px] text-stone">
+            Передача продуктов между складами ресторанов сети и центральным складом
+          </p>
+        ) : (
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">Перемещения</h1>
+            <p className="mt-1 text-[13.5px] text-stone">Движение запасов между центральным складом и ресторанами</p>
+          </div>
+        )}
         {can('manage_inventory') && (
-          <Button variant="gold" onClick={() => setCreateOpen(true)}>
+          <Button variant="gold" className="ml-auto" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" /> Новое перемещение
           </Button>
         )}

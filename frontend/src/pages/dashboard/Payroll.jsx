@@ -13,7 +13,7 @@ import {
 import ExportButton from '@/components/ExportButton'
 import { POSITIONS } from '@/lib/utils'
 
-export default function Payroll() {
+export default function Payroll({ embedded = false }) {
   const { can } = useAuth()
   const { params } = useFilters()
   const qc = useQueryClient()
@@ -45,10 +45,14 @@ export default function Payroll() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-[30px] font-medium text-espresso">Зарплаты</h1>
-          <p className="mt-1 text-[13.5px] text-stone">Начисления и выплаты по месяцам</p>
-        </div>
+        {embedded ? (
+          <p className="text-[13.5px] text-stone">Оклады и начисления штата по месяцам</p>
+        ) : (
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">Зарплаты</h1>
+            <p className="mt-1 text-[13.5px] text-stone">Начисления и выплаты по месяцам</p>
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <Input type="month" value={period} onChange={(e) => { setPeriod(e.target.value); setPage(1) }} className="w-44 bg-white" />
           <ExportButton dataset="payroll" params={{ period }} />

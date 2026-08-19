@@ -47,7 +47,7 @@ export default function Waiters() {
 }
 
 /* ------------------------------------------------------- Ростер + KPI ------- */
-function Roster() {
+export function Roster() {
   const { params } = useFilters()
   const { can } = useAuth()
   const [status, setStatus] = useState('')
@@ -237,7 +237,7 @@ function WaiterForm({ waiter, onClose }) {
 }
 
 /* ------------------------------------------------------ Ведомость месяца ---- */
-function Payouts() {
+export function Payouts() {
   const { params } = useFilters()
   const { can } = useAuth()
   const qc = useQueryClient()
@@ -366,7 +366,7 @@ function PayDialog({ row, month, onClose, onDone }) {
 }
 
 /* ------------------------------------------------------- Ставки поваров ----- */
-function CookRates() {
+export function CookRates() {
   const { can } = useAuth()
   const qc = useQueryClient()
   const [form, setForm] = useState({ restaurant_id: '', rate_per_guest: '', valid_from: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) })

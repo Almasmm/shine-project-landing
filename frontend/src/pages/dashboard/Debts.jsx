@@ -18,7 +18,7 @@ const STATUS_META = {
   PAID: { label: 'Оплачена', tone: 'green' },
 }
 
-export default function Debts() {
+export default function Debts({ embedded = false }) {
   const { params } = useFilters()
   const { can } = useAuth()
   const [tab, setTab] = useState('payable')
@@ -39,12 +39,16 @@ export default function Debts() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-[30px] font-medium text-espresso">Задолженности</h1>
-          <p className="mt-1 text-[13.5px] text-stone">Кредиторская и дебиторская задолженность</p>
-        </div>
+        {embedded ? (
+          <p className="text-[13.5px] text-stone">Кредиторская и дебиторская задолженность</p>
+        ) : (
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">Задолженности</h1>
+            <p className="mt-1 text-[13.5px] text-stone">Кредиторская и дебиторская задолженность</p>
+          </div>
+        )}
         {can('manage_finance') && (
-          <Button variant="gold" onClick={() => setModal(true)}>
+          <Button variant="gold" className="ml-auto" onClick={() => setModal(true)}>
             <Plus className="h-4 w-4" /> Добавить
           </Button>
         )}

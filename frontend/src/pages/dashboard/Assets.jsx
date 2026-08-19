@@ -25,20 +25,26 @@ const CATEGORIES = {
   electronics: 'Электроника',
 }
 
-export default function Assets() {
+export default function Assets({ embedded = false }) {
   const { t } = useI18n()
   const [tab, setTab] = useState('assets')
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-[30px] font-medium text-espresso">{t('Имущество')}</h1>
-          <p className="mt-1 text-[13.5px] text-stone">
+        {embedded ? (
+          <p className="max-w-2xl text-[13.5px] text-stone">
             {t('Посуда, текстиль, мебель, техника. Бой и износ; штраф клиенту за бой — доп. начислением в отчет банкета.')}
           </p>
-        </div>
-        <Segmented value={tab} onChange={setTab} options={[['assets', t('Имущество')], ['breakages', t('Журнал боя')]]} />
+        ) : (
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">{t('Имущество')}</h1>
+            <p className="mt-1 text-[13.5px] text-stone">
+              {t('Посуда, текстиль, мебель, техника. Бой и износ; штраф клиенту за бой — доп. начислением в отчет банкета.')}
+            </p>
+          </div>
+        )}
+        <Segmented className="ml-auto" value={tab} onChange={setTab} options={[['assets', t('Имущество')], ['breakages', t('Журнал боя')]]} />
       </div>
 
       {tab === 'assets' ? <AssetsTable /> : <BreakagesTable />}

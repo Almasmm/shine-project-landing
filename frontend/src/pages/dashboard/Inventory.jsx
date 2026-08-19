@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { tr } from '@/lib/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -11,6 +12,28 @@ import ExportButton from '@/components/ExportButton'
 import { cn, UNITS } from '@/lib/utils'
 import { formatDate, formatTime, number } from '@/lib/format'
 import { CountsTab, ProductionTab } from './InventoryExtra'
+import Assets from './Assets'
+import Transfers from './Transfers'
+
+/*
+ * Склад — продукты, имущество и все движения на одном экране (§9, §12.2 ТЗ).
+ *
+ * Имущество и перемещения были отдельными страницами. Перемещения при этом
+ * обязательны по ТЗ: между ресторанами сети регулярно передаются и продукты,
+ * и любое имущество, — поэтому механика уходит из сайдбара во вкладку,
+ * а не из системы.
+ */
+
+const TABS = [
+  ['products', 'Продукты'],
+  ['assets', 'Имущество'],
+  ['movements', 'Движения'],
+  ['counts', 'Инвентаризации'],
+  ['transfers', 'Перемещения'],
+  ['production', 'Производство'],
+]
+
+const TAB_KEYS = TABS.map(([key]) => key)
 
 const STOCK_META = {
   IN_STOCK: { label: 'В наличии', tone: 'green' },
@@ -29,7 +52,12 @@ const MOVEMENT_META = {
 
 export default function Inventory() {
   const { can } = useAuth()
-  const [tab, setTab] = useState('products')
+  const [search, setSearch] = useSearchParams()
+
+  // Вкладка живёт в адресе: со старых страниц имущества и перемещений
+  // сюда ведут редиректы, каждый должен открывать свой раздел.
+  const requested = search.get('tab')
+  const [tab, setTabState] = useState(TAB_KEYS.includes(requested) ? requested : 'products')
   const [warehouseId, setWarehouseId] = useState('')
   const [modal, setModal] = useState(null)
   const [adjustModal, setAdjustModal] = useState(false)
@@ -40,16 +68,27 @@ export default function Inventory() {
     staleTime: 300000,
   })
 
+  const setTab = (value) => {
+    setTabState(value)
+    const next = new URLSearchParams(search)
+    next.set('tab', value)
+    setSearch(next, { replace: true })
+  }
+
+  // Кнопки продуктов не имеют смысла на имуществе и перемещениях —
+  // у тех вкладок свои действия.
+  const productActions = ['products', 'movements', 'counts', 'production'].includes(tab)
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-serif text-[30px] font-medium text-espresso">Склад</h1>
-          <p className="mt-1 text-[13.5px] text-stone">Остатки, продукты и история движений</p>
+          <p className="mt-1 text-[13.5px] text-stone">Продукты, имущество и все движения по складам сети</p>
         </div>
         <div className="flex gap-3">
           <ExportButton dataset="inventory" label="Экспорт остатков" params={{ warehouse_id: warehouseId || undefined }} />
-          {can('manage_inventory') && (
+          {productActions && can('manage_inventory') && (
             <>
               <Button variant="outline" onClick={() => setAdjustModal(true)}>
                 <SlidersHorizontal className="h-4 w-4" /> Корректировка
@@ -63,27 +102,23 @@ export default function Inventory() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            ['products', 'Продукты и остатки'],
-            ['movements', 'Движения'],
-            ['counts', 'Инвентаризации'],
-            ['production', 'Производство'],
-          ]}
-        />
-        <Select className="max-w-[260px] bg-white" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-          <option value="">Все склады</option>
-          {(warehouses || []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-        </Select>
+        <Segmented value={tab} onChange={setTab} options={TABS.map(([v, l]) => [v, tr(l)])} />
+        {/* Склад выбирается только там, где остатки от него зависят */}
+        {['products', 'movements'].includes(tab) && (
+          <Select className="max-w-[260px] bg-white" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+            <option value="">Все склады</option>
+            {(warehouses || []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </Select>
+        )}
       </div>
 
       {tab === 'products' && (
         <ProductsTab warehouseId={warehouseId} onEdit={(p) => setModal({ mode: 'edit', product: p })} canManage={can('manage_inventory')} />
       )}
+      {tab === 'assets' && <Assets embedded />}
       {tab === 'movements' && <MovementsTab warehouseId={warehouseId} />}
       {tab === 'counts' && <CountsTab warehouses={warehouses || []} />}
+      {tab === 'transfers' && <Transfers embedded />}
       {tab === 'production' && <ProductionTab warehouses={warehouses || []} />}
 
       {modal && <ProductModal modal={modal} onClose={() => setModal(null)} />}

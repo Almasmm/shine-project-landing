@@ -20,7 +20,7 @@ const STATUS = {
   TERMINATED: { label: 'Уволен', tone: 'neutral' },
 }
 
-export default function Employees() {
+export default function Employees({ embedded = false }) {
   const { can } = useAuth()
   const { params } = useFilters()
   const qc = useQueryClient()
@@ -57,11 +57,15 @@ export default function Employees() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-[30px] font-medium text-espresso">Сотрудники</h1>
-          <p className="mt-1 text-[13.5px] text-stone">Команда ресторанной группы</p>
-        </div>
-        <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
+        {embedded ? (
+          <p className="text-[13.5px] text-stone">Штат сети: должности, ставки и оклады</p>
+        ) : (
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">Сотрудники</h1>
+            <p className="mt-1 text-[13.5px] text-stone">Команда ресторанной группы</p>
+          </div>
+        )}
+        <Button variant="gold" className="ml-auto" onClick={() => setModal({ mode: 'create' })}>
           <Plus className="h-4 w-4" /> Новый сотрудник
         </Button>
       </div>

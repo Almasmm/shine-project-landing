@@ -26,25 +26,20 @@ const PaymentControl = lazy(() => import('@/pages/dashboard/PaymentControl'))
 const Tasks = lazy(() => import('@/pages/dashboard/Tasks'))
 const BanquetMenus = lazy(() => import('@/pages/dashboard/BanquetMenus'))
 const BanquetReports = lazy(() => import('@/pages/dashboard/BanquetReports'))
-const Waiters = lazy(() => import('@/pages/dashboard/Waiters'))
+// Финансы, Склад и Команда собирают бывшие отдельные страницы вкладками;
+// сами страницы остаются в кодовой базе и импортируются оттуда.
+const Team = lazy(() => import('@/pages/dashboard/Team'))
+const Finance = lazy(() => import('@/pages/dashboard/Finance'))
 const OwnerPanel = lazy(() => import('@/pages/dashboard/OwnerPanel'))
-const Assets = lazy(() => import('@/pages/dashboard/Assets'))
 const Sales = lazy(() => import('@/pages/dashboard/Sales'))
 const Shifts = lazy(() => import('@/pages/dashboard/Shifts'))
-const Income = lazy(() => import('@/pages/dashboard/Income'))
-const Expenses = lazy(() => import('@/pages/dashboard/Expenses'))
 const Pnl = lazy(() => import('@/pages/dashboard/Pnl'))
-const CashFlow = lazy(() => import('@/pages/dashboard/CashFlow'))
 const Accounts = lazy(() => import('@/pages/dashboard/Accounts'))
-const Debts = lazy(() => import('@/pages/dashboard/Debts'))
 const Inventory = lazy(() => import('@/pages/dashboard/Inventory'))
 const Purchases = lazy(() => import('@/pages/dashboard/Purchases'))
-const Transfers = lazy(() => import('@/pages/dashboard/Transfers'))
 const Suppliers = lazy(() => import('@/pages/dashboard/Suppliers'))
 const MenuFoodCost = lazy(() => import('@/pages/dashboard/MenuFoodCost'))
 const WriteOffs = lazy(() => import('@/pages/dashboard/WriteOffs'))
-const Employees = lazy(() => import('@/pages/dashboard/Employees'))
-const Payroll = lazy(() => import('@/pages/dashboard/Payroll'))
 const Reports = lazy(() => import('@/pages/dashboard/Reports'))
 const SettingsPage = lazy(() => import('@/pages/dashboard/Settings'))
 
@@ -126,25 +121,37 @@ export default function App() {
             <Route path="tasks" element={<Tasks />} />
             <Route path="banquet-menus" element={<BanquetMenus />} />
             <Route path="banquet-reports" element={<BanquetReports />} />
-            <Route path="waiters" element={<Waiters />} />
             <Route path="owner" element={<OwnerPanel />} />
-            <Route path="assets" element={<Assets />} />
             <Route path="sales" element={<Sales />} />
-            <Route path="shifts" element={<Shifts />} />
-            <Route path="income" element={<Income />} />
-            <Route path="expenses" element={<Expenses />} />
             <Route path="pnl" element={<Pnl />} />
-            <Route path="cash-flow" element={<CashFlow />} />
             <Route path="accounts" element={<Accounts />} />
-            <Route path="debts" element={<Debts />} />
             <Route path="inventory" element={<Inventory />} />
             <Route path="purchases" element={<Purchases />} />
-            <Route path="transfers" element={<Transfers />} />
             <Route path="suppliers" element={<Suppliers />} />
             <Route path="menu" element={<MenuFoodCost />} />
             <Route path="write-offs" element={<WriteOffs />} />
-            <Route path="employees" element={<Employees />} />
-            <Route path="payroll" element={<Payroll />} />
+
+            {/* Объединенные экраны: Финансы, Склад и Команда вместо восьми страниц */}
+            <Route path="finance" element={<Finance />} />
+            <Route path="team" element={<Team />} />
+
+            {/*
+             * Старые адреса живут редиректами на свою вкладку: ссылки из
+             * закладок и переписки не должны упираться в «раздел не найден».
+             * Сами страницы остаются в кодовой базе — они и есть содержимое
+             * вкладок.
+             */}
+            <Route path="income" element={<Navigate to="/dashboard/finance?tab=income" replace />} />
+            <Route path="expenses" element={<Navigate to="/dashboard/finance?tab=expenses" replace />} />
+            <Route path="debts" element={<Navigate to="/dashboard/finance?tab=debts" replace />} />
+            <Route path="cash-flow" element={<Navigate to="/dashboard/finance?tab=cash-flow" replace />} />
+            <Route path="assets" element={<Navigate to="/dashboard/inventory?tab=assets" replace />} />
+            <Route path="transfers" element={<Navigate to="/dashboard/inventory?tab=transfers" replace />} />
+            <Route path="waiters" element={<Navigate to="/dashboard/team?tab=waiters" replace />} />
+            <Route path="employees" element={<Navigate to="/dashboard/team?tab=staff" replace />} />
+            <Route path="payroll" element={<Navigate to="/dashboard/team?tab=payroll" replace />} />
+            {/* Кассовые смены: POS-модуль заморожен, страница вне навигации */}
+            <Route path="shifts" element={<Shifts />} />
             <Route path="reports" element={<Reports />} />
             <Route path="settings" element={<SettingsPage />} />
             {/* Unknown dashboard URL: a real dead end, not a stuck skeleton */}

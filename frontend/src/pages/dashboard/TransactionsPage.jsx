@@ -27,9 +27,13 @@ const TX_STATUS = {
 }
 
 /**
- * Shared page for income and expense transaction management.
+ * Доходы и расходы: одна таблица под оба типа операций.
+ *
+ * `embedded` — режим вкладки внутри «Финансов»: собственный заголовок и
+ * итог по типу не рисуются, их место занимают общие показатели периода
+ * над вкладками.
  */
-export default function TransactionsPage({ type, title, subtitle }) {
+export default function TransactionsPage({ type, title, subtitle, embedded = false }) {
   const { params } = useFilters()
   const { can } = useAuth()
   const qc = useQueryClient()
@@ -96,11 +100,15 @@ export default function TransactionsPage({ type, title, subtitle }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-[30px] font-medium text-espresso">{title}</h1>
-          <p className="mt-1 text-[13.5px] text-stone">{subtitle}</p>
-        </div>
-        <div className="flex items-center gap-2.5">
+        {embedded ? (
+          <p className="text-[13.5px] text-stone">{subtitle}</p>
+        ) : (
+          <div>
+            <h1 className="font-serif text-[30px] font-medium text-espresso">{title}</h1>
+            <p className="mt-1 text-[13.5px] text-stone">{subtitle}</p>
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2.5">
           <ExportButton dataset="transactions" params={{ type }} />
           {canManage && (
             <Button variant="gold" onClick={() => setModal({ mode: 'create' })}>
@@ -110,19 +118,21 @@ export default function TransactionsPage({ type, title, subtitle }) {
         </div>
       </div>
 
-      {/* Summary */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="p-5">
-          <p className="text-[12.5px] uppercase tracking-wider text-stone">Итого за период</p>
-          <p className="tabular-nums mt-1.5 font-sans text-3xl font-bold text-espresso">
-            <Money value={type === 'income' ? data?.summary?.total_income : data?.summary?.total_expense} />
-          </p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-[12.5px] uppercase tracking-wider text-stone">Записей найдено</p>
-          <p className="tabular-nums mt-1.5 font-sans text-3xl font-bold text-espresso">{data?.total ?? '—'}</p>
-        </Card>
-      </div>
+      {/* Итог по типу: во вкладке его заменяют общие показатели периода */}
+      {!embedded && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card className="p-5">
+            <p className="text-[12.5px] uppercase tracking-wider text-stone">Итого за период</p>
+            <p className="tabular-nums mt-1.5 font-sans text-3xl font-bold text-espresso">
+              <Money value={type === 'income' ? data?.summary?.total_income : data?.summary?.total_expense} />
+            </p>
+          </Card>
+          <Card className="p-5">
+            <p className="text-[12.5px] uppercase tracking-wider text-stone">Записей найдено</p>
+            <p className="tabular-nums mt-1.5 font-sans text-3xl font-bold text-espresso">{data?.total ?? '—'}</p>
+          </Card>
+        </div>
+      )}
 
       {/* Filters */}
       <Card>
