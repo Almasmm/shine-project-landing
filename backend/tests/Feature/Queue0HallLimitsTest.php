@@ -151,6 +151,83 @@ class Queue0HallLimitsTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors(['min_guests_banquet']);
     }
 
+    /* ---------------------------------------------- Паритет правила -------- */
+
+    /**
+     * Правило «зал под это мероприятие» живет в одном месте и вызывается
+     * и из CRM, и из публичной формы. Раньше это были две расходившиеся
+     * копии; тест держит их сведенными: одинаковый вход — одинаковый
+     * вердикт и одинаковая формулировка.
+     */
+    public function test_hall_rule_is_identical_in_crm_and_public_form(): void
+    {
+        // Зал как Qurmet Большой: банкет 84–180, Ас до 300 без нижней границы.
+        $this->space->update([
+            'capacity' => 300,
+            'capacity_memorial' => 300, 'capacity_banquet' => 180,
+            'min_guests_memorial' => null, 'min_guests_banquet' => 84,
+        ]);
+
+        $cases = [
+            ['guests' => 40, 'event_type' => 'WEDDING'],   // ниже банкетного минимума
+            ['guests' => 200, 'event_type' => 'WEDDING'],  // выше банкетного потолка
+            ['guests' => 40, 'event_type' => 'AS'],        // проходит: у Ас нижней границы нет
+            ['guests' => 250, 'event_type' => 'AS'],       // проходит: в потолок Ас укладывается
+            ['guests' => 400, 'event_type' => 'AS'],       // выше потолка Ас
+        ];
+
+        foreach ($cases as $i => $case) {
+            $this->assertSame(
+                $this->publicVerdict($case, $i),
+                $this->crmVerdict($case),
+                "Расхождение CRM и публичной формы: {$case['guests']} гостей, {$case['event_type']}"
+            );
+        }
+    }
+
+    /** Вердикт публичной формы по правилам зала: null — заявка принята. */
+    private function publicVerdict(array $case, int $i): ?array
+    {
+        $response = $this->postJson('/api/public/bookings', [
+            'restaurant_id' => $this->restaurant->id,
+            'event_space_id' => $this->space->id,
+            // Каждый кейс на свою дату: принятая заявка не должна мешать следующей.
+            'date' => now()->addDays(30 + $i)->toDateString(),
+            'start_time' => '18:00', 'duration' => 3,
+            'guests' => $case['guests'], 'event_type' => $case['event_type'],
+            'name' => 'Гость', 'phone' => '+77010000001', 'email' => 'guest@test.kz',
+        ]);
+
+        return $this->hallErrors($response);
+    }
+
+    /** Тот же вердикт через карточку брони в CRM. */
+    private function crmVerdict(array $case): ?array
+    {
+        Sanctum::actingAs($this->owner);
+        $booking = $this->makeBooking();
+
+        $response = $this->putJson("/api/events/{$booking->id}", [
+            'event_space_id' => $this->space->id,
+            'guests' => $case['guests'], 'event_type' => $case['event_type'],
+        ]);
+
+        return $this->hallErrors($response);
+    }
+
+    /** Ошибки именно про зал; прочая валидация в сравнение не попадает. */
+    private function hallErrors($response): ?array
+    {
+        if ($response->status() !== 422) {
+            return null;
+        }
+
+        $errors = $response->json('errors') ?? [];
+        $hall = array_intersect_key($errors, array_flip(['guests', 'event_space_id']));
+
+        return $hall ?: null;
+    }
+
     /* ------------------------------------------- Только наличные (р. 17) --- */
 
     public function test_event_payment_accepts_cash_only(): void
