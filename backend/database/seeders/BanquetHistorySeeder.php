@@ -144,7 +144,7 @@ class BanquetHistorySeeder extends Seeder
                 'date' => $b->date,
                 'desired_start' => '18:00:00',
                 'desired_end' => '23:00:00',
-                'guests' => mt_rand(60, 150),
+                'guests' => $b->guests,
                 'note' => 'Готовы занять дату, если освободится.',
                 'status' => 'WAITING',
                 'created_by' => $owner->id,
@@ -241,6 +241,15 @@ class BanquetHistorySeeder extends Seeder
             ? (mt_rand(1, 100) <= 55 ? 'AS' : 'KUDALYK')
             : ['WEDDING', 'WEDDING', 'ANNIVERSARY', 'KUDALYK', 'CORPORATE', 'BIRTHDAY'][mt_rand(0, 5)];
 
+        // §3 ТЗ: часть залов один из типов не проводит вовсе — караоке-зал
+        // Absent, Golden, Silver и малый зал Qurmet закрыты под Ас.
+        if ($type === 'AS' && ! $space->accepts('AS')) {
+            $type = 'KUDALYK';
+        }
+        if (! $space->accepts($type)) {
+            return;
+        }
+
         // Пакет: в основном Standard, каждый пятый банкет — Premium.
         $menuVersion = $this->menus[$restaurant->id][mt_rand(1, 100) <= 20 ? 'premium' : 'standard'] ?? null;
         if ($menuVersion) {
@@ -251,7 +260,11 @@ class BanquetHistorySeeder extends Seeder
         $startMinute = $isDay ? [720, 750, 780][mt_rand(0, 2)] : [1020, 1050, 1080][mt_rand(0, 2)];
         $durationMinutes = $isDay ? [90, 120, 150, 180][mt_rand(0, 3)] : [300, 330, 360][mt_rand(0, 2)];
 
-        $guests = min($space->capacity, max($space->minimum_guests, (int) round($space->capacity * mt_rand(55, 95) / 100)));
+        // Гости — внутри границ ЭТОГО типа мероприятия, а не общей
+        // вместимости зала: на Ас сажают плотнее, чем на банкет.
+        $ceiling = $space->capacityFor($type);
+        $floor = $space->minGuestsFor($type);
+        $guests = min($ceiling, max($floor, (int) round($ceiling * mt_rand(55, 95) / 100)));
         $podium = $type === 'WEDDING' ? 4 : 0;
         $isPast = $date->lt(now()->startOfDay());
 
@@ -378,7 +391,8 @@ class BanquetHistorySeeder extends Seeder
             return 0;
         }
 
-        $method = mt_rand(1, 100) <= 70 ? 'cash' : 'card';
+        // Оплата в сети строго наличными (ответ раздела 17 ТЗ).
+        $method = 'cash';
         $account = $method === 'cash' && $cash ? $cash : $this->bank;
 
         $tx = Transaction::create([
@@ -445,7 +459,22 @@ class BanquetHistorySeeder extends Seeder
 
             $groupId = \Illuminate\Support\Str::uuid()->toString();
             $customerId = $pair[0]->customer_id;
-            $pair[0]->update(['related_group_id' => $groupId, 'event_type' => 'KUDALYK']);
+
+            // Дневное событие становится кудалыком — а у кудалыка границы
+            // зала банкетные, не поминочные. Ужимаем гостей под них, иначе
+            // бывший Ас на 480 человек окажется в зале на 360.
+            $space = $pair[0]->eventSpace;
+            $seats = (int) ($pair[0]->seats ?? $pair[0]->guests);
+            if ($space && $space->accepts('KUDALYK')) {
+                $seats = min($space->capacityFor('KUDALYK'), max($space->minGuestsFor('KUDALYK'), $seats));
+            }
+
+            $pair[0]->update([
+                'related_group_id' => $groupId,
+                'event_type' => 'KUDALYK',
+                'guests' => $seats,
+                'seats' => $seats,
+            ]);
             $pair[1]->update(['related_group_id' => $groupId, 'customer_id' => $customerId]);
         }
     }
@@ -809,7 +838,7 @@ class BanquetHistorySeeder extends Seeder
                     'amount' => $amount,
                     'date' => $date->toDateString(),
                     'paid_date' => $date->toDateString(),
-                    'payment_method' => 'bank_transfer',
+                    'payment_method' => 'cash',
                     'description' => TransactionCategory::find($this->expenseCat[$slug] ?? null)?->name.' — '.$monthStart->translatedFormat('F Y'),
                     'created_at' => $date,
                 ]);
