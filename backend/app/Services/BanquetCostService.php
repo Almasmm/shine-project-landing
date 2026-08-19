@@ -8,6 +8,7 @@ use App\Models\InventoryMovement;
 use App\Models\InventoryProduct;
 use App\Models\Transaction;
 use App\Models\Warehouse;
+use App\Support\LedgerEvent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -155,10 +156,17 @@ class BanquetCostService
                 );
             }
 
+            $total = round(array_sum(array_map(fn ($m) => (float) $m->total_cost, $movements)), 2);
+
+            // Расход возникает здесь, а не при оплате поставщику: продукты
+            // потреблены этим банкетом и его датой (LedgerEvent::BANQUET_COGS).
+            $this->recogniseCogs($booking, $total, LedgerEvent::BANQUET_COGS,
+                "Себестоимость продуктов банкета {$booking->public_id}", $userId);
+
             \App\Models\AuditLog::write('banquet_issue', EventBooking::class, $booking->id, null, [
                 'warehouse_id' => $warehouse->id,
                 'lines' => count($movements),
-                'total' => round(array_sum(array_map(fn ($m) => (float) $m->total_cost, $movements)), 2),
+                'total' => $total,
             ]);
 
             return $movements;
@@ -209,12 +217,52 @@ class BanquetCostService
                 );
             }
 
+            // Возврат уменьшает себестоимость этого банкета — сторно тем же
+            // событием со знаком минус, чтобы суммы сходились сами собой.
+            $returned = round(array_sum(array_map(fn ($m) => (float) $m->total_cost, $movements)), 2);
+            $this->recogniseCogs($booking, -$returned, LedgerEvent::BANQUET_COGS_RETURN,
+                "Возврат остатков с банкета {$booking->public_id}", $userId);
+
             \App\Models\AuditLog::write('banquet_return', EventBooking::class, $booking->id, null, [
-                'warehouse_id' => $warehouse->id, 'lines' => count($movements),
+                'warehouse_id' => $warehouse->id, 'lines' => count($movements), 'total' => $returned,
             ]);
 
             return $movements;
         });
+    }
+
+    /**
+     * Признать себестоимость в прибыли, не трогая кассу. Деньги за эти
+     * продукты ушли поставщику раньше и учтены отдельной операцией —
+     * списать их и там, и тут значило бы посчитать продукты дважды.
+     */
+    private function recogniseCogs(EventBooking $booking, float $amount, string $event, string $description, ?int $userId): void
+    {
+        if (abs($amount) < 0.01) {
+            return;
+        }
+
+        $category = \App\Models\TransactionCategory::firstOrCreate(
+            ['company_id' => $booking->company_id, 'slug' => 'products', 'type' => 'expense'],
+            ['name' => 'Продукты и напитки', 'cash_flow_section' => 'operating', 'is_system' => true]
+        );
+
+        Transaction::create([
+            ...LedgerEvent::flags($event),
+            'company_id' => $booking->company_id,
+            'restaurant_id' => $booking->restaurant_id,
+            // Счета нет: начисление деньгами не двигает.
+            'account_id' => null,
+            'category_id' => $category->id,
+            'type' => 'expense',
+            'status' => 'APPROVED',
+            'amount' => $amount,
+            'date' => $booking->date->toDateString(),
+            'description' => $description,
+            'reference_type' => EventBooking::class,
+            'reference_id' => $booking->id,
+            'created_by' => $userId,
+        ]);
     }
 
     /** Фактическая себестоимость: Σ выдач − Σ возвратов. */

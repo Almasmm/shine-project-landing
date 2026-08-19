@@ -368,10 +368,17 @@ class BanquetReportController extends Controller
         if ($waiters > 0 || $cooks > 0) {
             $report->staff_cost = round($waiters + $cooks, 2);
         }
+        // Прочие прямые расходы банкета: докупки в магазин, доставщик и
+        // ручные операции администратора. Начисления себестоимости и
+        // персонала сюда попадать не должны — они уже посчитаны выше
+        // в cogs_actual и staff_cost, иначе банкет удвоит собственные
+        // затраты.
         $report->other_direct = (float) Transaction::where('reference_type', EventBooking::class)
             ->where('reference_id', $event->id)
             ->where('type', 'expense')->affectingProfit()
             ->whereIn('status', ['APPROVED', 'PAID'])
+            ->where(fn ($q) => $q->whereNull('ledger_event')
+                ->orWhereNotIn('ledger_event', \App\Support\LedgerEvent::accrualOnly()))
             ->whereHas('category', fn ($q) => $q->where('slug', '!=', 'refunds'))
             ->sum('amount');
         // Подарочные услуги (фуршет от ресторана, ТЗ §5.3): клиент не платит,

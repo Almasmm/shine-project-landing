@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Debt;
 use App\Models\Transaction;
 use App\Models\TransactionCategory;
+use App\Support\LedgerEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -104,7 +105,15 @@ class DebtController extends Controller
                 ->where('slug', $isPayable ? 'products' : 'other_income')
                 ->first();
 
+            // Оплата поставщику — движение денег, а не расход: продукты уже
+            // на складе и станут расходом, когда их выдадут на банкет.
+            // Признать их и тут, и там значило бы списать дважды.
+            $recognition = $isPayable
+                ? LedgerEvent::flags(LedgerEvent::SUPPLIER_PAYMENT)
+                : LedgerEvent::flags(LedgerEvent::GENERAL);
+
             Transaction::create([
+                ...$recognition,
                 'company_id' => $debt->company_id,
                 'restaurant_id' => $debt->restaurant_id,
                 'account_id' => $account->id,
