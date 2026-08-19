@@ -286,6 +286,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/assets', [\App\Http\Controllers\Api\AssetController::class, 'store']);
     Route::put('/assets/{asset}', [\App\Http\Controllers\Api\AssetController::class, 'update']);
     Route::post('/assets/{asset}/breakage', [\App\Http\Controllers\Api\AssetController::class, 'breakage']);
+    // Остатки количественных позиций и штучные единицы с инвентарными номерами
+    Route::post('/assets/{asset}/stock', [\App\Http\Controllers\Api\AssetController::class, 'setStock']);
+    Route::post('/assets/{asset}/units', [\App\Http\Controllers\Api\AssetController::class, 'storeUnit']);
+    Route::put('/asset-units/{unit}', [\App\Http\Controllers\Api\AssetController::class, 'updateUnit']);
     Route::get('/asset-breakages', [\App\Http\Controllers\Api\AssetController::class, 'breakages']);
 
     // Договор банкета в PDF (§5.14)

@@ -113,20 +113,26 @@ class Stage5ClientGoodsAssetsTest extends TestCase
         $booking = $this->makeBooking();
         $this->postJson("/api/events/{$booking->id}/report/generate")->assertStatus(201);
 
+        // Тарелки — количественная позиция: остаток лежит по ресторанам.
         $asset = Asset::create([
-            'company_id' => $this->company->id, 'restaurant_id' => $this->restaurant->id,
+            'company_id' => $this->company->id,
             'name' => 'Тарелка банкетная', 'category' => 'dishware',
-            'quantity' => 500, 'replacement_cost' => 2500,
+            'tracking' => 'bulk', 'replacement_cost' => 2500,
+        ]);
+        \App\Models\AssetStock::create([
+            'asset_id' => $asset->id, 'restaurant_id' => $this->restaurant->id, 'quantity' => 500,
         ]);
 
         // Бой 6 тарелок по вине гостей — штраф по восстановительной стоимости.
         $this->postJson("/api/assets/{$asset->id}/breakage", [
+            'restaurant_id' => $this->restaurant->id,
             'quantity' => 6, 'event_booking_id' => $booking->id, 'charge_client' => true,
         ])->assertStatus(201);
 
-        $asset->refresh();
-        $this->assertSame(494, $asset->quantity);
-        $this->assertSame(6, $asset->broken_quantity);
+        $stock = \App\Models\AssetStock::where('asset_id', $asset->id)
+            ->where('restaurant_id', $this->restaurant->id)->firstOrFail();
+        $this->assertSame(494, (int) $stock->quantity);
+        $this->assertSame(6, (int) $stock->broken_quantity);
 
         // Штраф 6 × 2500 = 15 000 попал в отчет отдельной строкой начислений.
         $report = BanquetReport::where('event_booking_id', $booking->id)->first();

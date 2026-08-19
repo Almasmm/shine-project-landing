@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AssetBreakage extends Model
 {
     protected $fillable = [
-        'company_id', 'asset_id', 'event_booking_id', 'quantity',
+        'company_id', 'asset_id', 'asset_unit_id', 'event_booking_id', 'quantity',
         'charge_client', 'penalty_amount', 'note', 'created_by',
     ];
 
@@ -23,5 +23,11 @@ class AssetBreakage extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(EventBooking::class, 'event_booking_id');
+    }
+
+    /** Для штучной позиции — какая именно единица сломана. */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(AssetUnit::class, 'asset_unit_id');
     }
 }
