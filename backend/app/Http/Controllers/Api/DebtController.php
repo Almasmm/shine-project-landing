@@ -41,7 +41,9 @@ class DebtController extends Controller
             ->when($request->query('type'), fn ($q, $t) => $q->where('type', $t))
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->query('search'), fn ($q, $s) => $q->where('counterparty_name', 'like', "%{$s}%"))
-            ->orderByRaw("FIELD(status, 'OVERDUE', 'DUE_SOON', 'CURRENT', 'PAID')")
+            // Просроченное — наверх. FIELD() есть только в MySQL, а проект
+            // работает и на SQLite, поэтому порядок задаем CASE.
+            ->orderByRaw("CASE status WHEN 'OVERDUE' THEN 1 WHEN 'DUE_SOON' THEN 2 WHEN 'CURRENT' THEN 3 ELSE 4 END")
             ->orderBy('due_date')
             ->paginate(min((int) $request->query('per_page', 20), 100));
 

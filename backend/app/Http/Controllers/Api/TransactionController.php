@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Transaction;
 use App\Models\TransactionCategory;
+use App\Support\Period;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +22,12 @@ class TransactionController extends Controller
         Gate::authorize('view-finance');
         $ids = $this->restaurantScope($request);
 
+        // Период применяем только когда его действительно попросили: вызов
+        // без параметров по-прежнему отдает всю историю.
+        $period = $request->filled('preset') || $request->filled('date_from') || $request->filled('date_to')
+            ? Period::fromRequest($request)
+            : null;
+
         $query = Transaction::with(['account:id,name,type', 'category:id,name,slug,type', 'restaurant:id,name'])
             ->where('company_id', $request->user()->company_id)
             ->where(fn ($q) => $q->whereIn('restaurant_id', $ids)->orWhereNull('restaurant_id'))
@@ -28,8 +35,10 @@ class TransactionController extends Controller
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->query('category_id'), fn ($q, $c) => $q->where('category_id', $c))
             ->when($request->query('account_id'), fn ($q, $a) => $q->where('account_id', $a))
-            ->when($request->query('date_from'), fn ($q, $d) => $q->where('date', '>=', $d))
-            ->when($request->query('date_to'), fn ($q, $d) => $q->where('date', '<=', $d))
+            // Период берем так же, как остальные экраны: тулбар шлет preset,
+            // а не даты. Без этого список под показателями «Финансов» жил бы
+            // по своему периоду и противоречил цифрам над собой.
+            ->when($period, fn ($q, $p) => $q->whereBetween('date', [$p->fromDate(), $p->toDate()]))
             ->when($request->query('search'), fn ($q, $s) => $q->where(fn ($qq) => $qq
                 ->where('description', 'like', "%{$s}%")
                 ->orWhere('counterparty_name', 'like', "%{$s}%")))
