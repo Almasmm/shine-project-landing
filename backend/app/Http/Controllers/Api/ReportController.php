@@ -118,7 +118,7 @@ class ReportController extends Controller
 
         $rows = \App\Models\Transaction::with(['restaurant:id,name', 'category:id,name'])
             ->where('company_id', $request->user()->company_id)
-            ->where('type', 'expense')
+            ->where('type', 'expense')->affectingProfit()
             ->whereIn('status', ['APPROVED', 'PAID'])
             ->where(fn ($q) => $q->whereIn('restaurant_id', $ids)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])

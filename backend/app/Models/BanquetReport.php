@@ -18,7 +18,7 @@ class BanquetReport extends Model
         'company_id', 'restaurant_id', 'event_booking_id',
         'revenue_menu', 'revenue_services', 'revenue_extra', 'penalties_total', 'discount_total', 'revenue_total',
         'cogs_plan', 'cogs_actual', 'staff_cost', 'other_direct', 'allocated_fixed',
-        'gross_margin', 'net_profit', 'status', 'note',
+        'gross_margin', 'net_profit', 'status', 'basis', 'note',
         'submitted_by', 'submitted_at', 'approved_by', 'approved_at', 'created_by',
     ];
 

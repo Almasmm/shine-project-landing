@@ -9,6 +9,7 @@ import { Card, Table, Th, Td, Button, Select, Dialog, Field, Input, Badge, Pagin
 import { formatDate, money } from '@/lib/format'
 import { EVENT_TYPES } from '@/lib/utils'
 import ExportButton from '@/components/ExportButton'
+import ReportBasis from '@/components/ReportBasis'
 
 /** Скачивание PDF через авторизованный запрос. */
 async function downloadPdf(url, filename, onError) {
@@ -150,6 +151,7 @@ export function ReportsTable({ queueOnly = false }) {
                       <span className="block text-[11.5px] font-normal text-mist">
                         {r.booking?.customer?.name} · {EVENT_TYPES[r.booking?.event_type] || r.booking?.event_type}
                       </span>
+                      <ReportBasis basis={r.basis} className="mt-1" />
                     </Td>
                     <Td>{r.restaurant?.name}</Td>
                     <Td className="whitespace-nowrap">{formatDate(r.booking?.date)}</Td>

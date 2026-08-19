@@ -122,6 +122,12 @@ function CompanyTab({ canManage }) {
                 value={f.settings?.expense_approval_threshold ?? 500000}
                 onChange={(e) => setForm({ ...f, settings: { ...f.settings, expense_approval_threshold: Number(e.target.value) || 0 } })} />
             </Field>
+            <Field label="Учет по потреблению с" error={errors['settings.consumption_basis_from']?.[0]}
+              hint="С этой даты расход на продукты признается при выдаче на банкет, а не при оплате поставщику. История до нее не пересчитывается и подписывается в отчетах как старая база.">
+              <Input type="date" disabled={!canManage}
+                value={f.settings?.consumption_basis_from || ''}
+                onChange={(e) => setForm({ ...f, settings: { ...f.settings, consumption_basis_from: e.target.value || null } })} />
+            </Field>
             <Field label="Аллокация фиксированных затрат" error={errors['settings.allocation_method']?.[0]}
               hint="Как делить аренду/ФОТ/коммуналку между банкетами месяца.">
               <Select disabled={!canManage}

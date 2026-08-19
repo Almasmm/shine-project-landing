@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext'
 import { Money } from '@/components/dashboard'
 import { Card, Table, Th, Td, Button, Input, Select, Field, Dialog, Badge, Pagination, LoadingState, EmptyState, ErrorState, Textarea, Segmented } from '@/components/ui'
 import ExportButton from '@/components/ExportButton'
+import ReportBasis from '@/components/ReportBasis'
 import { formatDate, formatTime, money } from '@/lib/format'
 import { useI18n, tr } from '@/lib/i18n'
 import { cn, EVENT_TYPES, EVENT_STATUSES, EVENT_SOURCES, PAYMENT_PHASES, PAYMENT_METHODS, BOOKING_OPTIONS } from '@/lib/utils'
@@ -1960,6 +1961,7 @@ function ReportBlock({ ev }) {
             Gross — выручка минус прямые затраты; Net — после доли фиксированных затрат месяца ({money(report.allocated_fixed)}).
             {Number(report.cogs_actual) <= 0 && ' Себестоимость пока плановая — до выдач со склада.'}
           </p>
+          <ReportBasis basis={report.basis} />
           {report.status !== 'APPROVED' && (
             <div className="flex items-end gap-3">
               <Field label="Затраты на персонал (официанты, повара), ₸" className="max-w-xs">

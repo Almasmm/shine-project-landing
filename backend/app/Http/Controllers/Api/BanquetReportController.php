@@ -333,10 +333,25 @@ class BanquetReportController extends Controller
 
     /* ----------------------------------------------------------- Внутреннее - */
 
+    /**
+     * По какой модели посчитан отчет. До даты отсечки расход признавался
+     * по оплате поставщику, после — по потреблению продуктов на банкете.
+     * Старые отчеты не пересчитываются, поэтому подпись обязана быть
+     * видимой: иначе владелец сравнит два месяца на разных базах и решит,
+     * что бизнес просел.
+     */
+    private function basisFor(EventBooking $event): string
+    {
+        $from = \App\Models\Company::find($event->company_id)?->settings['consumption_basis_from'] ?? null;
+
+        return $from && $event->date->toDateString() >= $from ? 'consumption' : 'payment';
+    }
+
     /** Пересборка живых цифр; ручные поля не трогаем. */
     private function recompute(BanquetReport $report, EventBooking $event): void
     {
         $event->loadMissing('payments');
+        $report->basis = $this->basisFor($event);
 
         $report->revenue_menu = $event->baseAmount();
         $report->revenue_services = $event->servicesTotal();
@@ -355,7 +370,7 @@ class BanquetReportController extends Controller
         }
         $report->other_direct = (float) Transaction::where('reference_type', EventBooking::class)
             ->where('reference_id', $event->id)
-            ->where('type', 'expense')
+            ->where('type', 'expense')->affectingProfit()
             ->whereIn('status', ['APPROVED', 'PAID'])
             ->whereHas('category', fn ($q) => $q->where('slug', '!=', 'refunds'))
             ->sum('amount');

@@ -44,6 +44,10 @@ class SettingsController extends Controller
             'settings.prepayment_days' => ['nullable', 'integer', 'min:1', 'max:60'],             // за сколько дней краснеет
             'settings.service_fee_amount' => ['nullable', 'numeric', 'min:0'],                    // сервисный сбор 10 000 ₸
             'settings.brand_tagline' => ['nullable', 'string', 'max:120'],                        // подпись под названием сети
+            // Дата, с которой расход считается по потреблению, а не по оплате.
+            // Историю до нее не пересчитываем: выдач продуктов на прошедшие
+            // банкеты не существует, восстановить их неоткуда.
+            'settings.consumption_basis_from' => ['nullable', 'date'],
         ]);
 
         if (array_key_exists('settings', $data)) {

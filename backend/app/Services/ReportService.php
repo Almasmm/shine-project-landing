@@ -47,14 +47,14 @@ class ReportService
             ->sum('guests');
 
         $expenses = (float) Transaction::where('company_id', $companyId)
-            ->where('type', 'expense')
+            ->where('type', 'expense')->affectingProfit()
             ->whereIn('status', ['APPROVED', 'PAID'])
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->sum('amount');
 
         $cogs = (float) Transaction::where('company_id', $companyId)
-            ->where('type', 'expense')
+            ->where('type', 'expense')->affectingProfit()
             ->whereIn('status', ['APPROVED', 'PAID'])
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
@@ -62,14 +62,14 @@ class ReportService
             ->sum('amount');
 
         $inflow = (float) Transaction::where('company_id', $companyId)
-            ->where('type', 'income')
+            ->where('type', 'income')->affectingCash()
             ->where('status', 'PAID')
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->sum('amount');
 
         $outflow = (float) Transaction::where('company_id', $companyId)
-            ->where('type', 'expense')
+            ->where('type', 'expense')->affectingCash()
             ->where('status', 'PAID')
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereRaw('COALESCE(paid_date, date) BETWEEN ? AND ?', [$period->fromDate(), $period->toDate()])
@@ -120,7 +120,7 @@ class ReportService
             ->groupBy('bucket')->orderBy('bucket')->pluck('value', 'bucket');
 
         $expenses = Transaction::where('company_id', $companyId)
-            ->where('type', 'expense')
+            ->where('type', 'expense')->affectingProfit()
             ->whereIn('status', ['APPROVED', 'PAID'])
             ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
@@ -170,20 +170,20 @@ class ReportService
             ->selectRaw("event_bookings.restaurant_id, COALESCE(SUM(CASE WHEN event_payments.type = 'refund' THEN -event_payments.amount ELSE event_payments.amount END),0) as revenue")
             ->groupBy('event_bookings.restaurant_id')->get()->keyBy('restaurant_id');
 
-        $expenseAgg = Transaction::where('type', 'expense')
+        $expenseAgg = Transaction::where('type', 'expense')->affectingProfit()
             ->whereIn('restaurant_id', $restaurantIds)
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->selectRaw('restaurant_id, COALESCE(SUM(amount),0) as expenses')
             ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
 
-        $foodCostAgg = Transaction::where('type', 'expense')
+        $foodCostAgg = Transaction::where('type', 'expense')->affectingProfit()
             ->whereIn('restaurant_id', $restaurantIds)
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->whereHas('category', fn ($q) => $q->where('slug', 'products'))
             ->selectRaw('restaurant_id, COALESCE(SUM(amount),0) as v')
             ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
 
-        $payrollAgg = Transaction::where('type', 'expense')
+        $payrollAgg = Transaction::where('type', 'expense')->affectingProfit()
             ->whereIn('restaurant_id', $restaurantIds)
             ->whereBetween('date', [$period->fromDate(), $period->toDate()])
             ->whereHas('category', fn ($q) => $q->where('slug', 'payroll'))
@@ -249,6 +249,7 @@ class ReportService
 
             $byCategory = Transaction::where('transactions.company_id', $companyId)
                 ->where('transactions.type', 'expense')
+                ->where('transactions.affects_pnl', true)
                 ->whereIn('transactions.status', ['APPROVED', 'PAID'])
                 ->where(fn ($q) => $q->whereIn('transactions.restaurant_id', $restaurantIds)->orWhereNull('transactions.restaurant_id'))
                 ->whereBetween('transactions.date', [$p->fromDate(), $p->toDate()])
@@ -307,6 +308,7 @@ class ReportService
     {
         $scoped = fn ($q) => $q->where('transactions.company_id', $companyId)
             ->where('transactions.status', 'PAID')
+            ->where('transactions.affects_cash', true)
             ->where(fn ($qq) => $qq->whereIn('transactions.restaurant_id', $restaurantIds)->orWhereNull('transactions.restaurant_id'));
 
         // Cash flow follows actual money movement: paid_date (fallback to date).
