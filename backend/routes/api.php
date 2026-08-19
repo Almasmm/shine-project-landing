@@ -260,6 +260,9 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/waiter-payouts/pay', [\App\Http\Controllers\Api\WaiterController::class, 'pay']);
     Route::get('/cook-rates', [\App\Http\Controllers\Api\WaiterController::class, 'cookRates']);
     Route::post('/cook-rates', [\App\Http\Controllers\Api\WaiterController::class, 'storeCookRate']);
+    // Ведомость поваров: сдельная оплата за гостя доходит до расходов сети
+    Route::get('/cook-payouts', [\App\Http\Controllers\Api\CookPayoutController::class, 'index']);
+    Route::post('/cook-payouts/pay', [\App\Http\Controllers\Api\CookPayoutController::class, 'pay']);
 
     // Карточка клиента (§4 Client): история событий и открытый долг
     Route::get('/customers/{customer}', [\App\Http\Controllers\Api\CustomerController::class, 'show']);

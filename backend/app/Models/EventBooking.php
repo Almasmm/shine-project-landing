@@ -101,6 +101,12 @@ class EventBooking extends Model
         return $this->hasMany(WaiterShift::class);
     }
 
+    /** Сдельная выплата поварам за этот банкет (§11.5). */
+    public function cookPayout()
+    {
+        return $this->hasOne(CookPayout::class);
+    }
+
     public function services()
     {
         return $this->hasMany(EventBookingService::class);

@@ -64,6 +64,7 @@ class CoreSeeder extends Seeder
             ['Аренда', 'rent', 'operating'],
             ['Фонд оплаты труда', 'payroll', 'operating'],
             ['Официанты (банкетные)', 'waiters', 'operating'],
+            ['Повара (сдельно)', 'cooks', 'operating'],
             ['Коммунальные услуги', 'utilities', 'operating'],
             ['Маркетинг и таргет', 'marketing', 'operating'],
             ['Ремонт и обслуживание', 'repair', 'operating'],

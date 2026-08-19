@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Segmented } from '@/components/ui'
 import { tr } from '@/lib/i18n'
 import { Roster, Payouts, CookRates } from './Waiters'
+import CookPayouts from './CookPayouts'
 import Employees from './Employees'
 import Payroll from './Payroll'
 
@@ -71,10 +72,11 @@ export default function Team() {
                 {tr('Сдельные выплаты за банкеты')}
               </p>
               <p className="mt-1 text-[13.5px] text-stone">
-                {tr('Официанты по сменам и ставка поваров за гостя — вторая половина месячного ФОТ')}
+                {tr('Официанты по сменам и повара по ставке за гостя — вторая половина месячного ФОТ')}
               </p>
             </div>
             <Payouts />
+            <CookPayouts />
             <CookRates />
           </div>
         </div>
