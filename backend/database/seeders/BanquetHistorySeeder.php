@@ -1037,16 +1037,14 @@ class BanquetHistorySeeder extends Seeder
             // дней до события, а не все разом сегодня. Дата отмены — она же
             // дата признания удержанного задатка.
             EventBooking::where('restaurant_id', $restaurant->id)
-                ->where('status', 'CANCELLED')
+                ->whereIn('status', ['CANCELLED', 'LOST'])
                 ->get()
                 ->each(function (EventBooking $b) {
                     $cancelledAt = $b->date->copy()->subDays(mt_rand(2, 20));
                     if ($cancelledAt->isFuture()) {
                         $cancelledAt = now()->subDays(mt_rand(0, 5));
                     }
-                    $b->timestamps = false;
-                    $b->update(['updated_at' => $cancelledAt]);
-                    $b->timestamps = true;
+                    $b->forceFill(['cancelled_at' => $cancelledAt])->save();
                 });
 
             // Выручка признаётся датой мероприятия, платежи остаются кассой.

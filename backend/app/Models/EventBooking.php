@@ -35,7 +35,7 @@ class EventBooking extends Model
         'date', 'start_time', 'end_time', 'duration_hours', 'duration_minutes',
         'guests', 'seats', 'podium_seats', 'price_per_seat', 'banquet_menu_version_id',
         'event_type', 'source',
-        'related_group_id', 'options', 'comment', 'status', 'cancelled_reason',
+        'related_group_id', 'options', 'comment', 'status', 'cancelled_reason', 'cancelled_at',
         // Убыток по вине администратора: закуп сделан без 50% предоплаты (ТЗ, Этап 3).
         'admin_fault', 'admin_fault_note', 'admin_fault_loss', 'admin_fault_user_id',
         'purchase_done_at', 'guests_locked_at',
@@ -59,6 +59,7 @@ class EventBooking extends Model
         'admin_fault_loss' => 'decimal:2',
         'purchase_done_at' => 'date:Y-m-d',
         'guests_locked_at' => 'datetime',
+        'cancelled_at' => 'datetime',
     ];
 
     public function restaurant(): BelongsTo

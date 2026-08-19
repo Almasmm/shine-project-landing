@@ -377,4 +377,60 @@ class CostReconciliationTest extends TestCase
         $this->assertEqualsWithDelta(0.0, (float) Transaction::where('reference_id', $booking->id)
             ->where('ledger_event', LedgerEvent::BANQUET_REVENUE)->sum('amount'), 0.01);
     }
+
+    /**
+     * Дата отмены зафиксирована и не двигается.
+     *
+     * Раньше она бралась из updated_at. Пока признание не перезапускалось,
+     * это сходило с рук; но стоит сумме измениться — например, владелец
+     * согласовал частичный возврат задатка, — и поправка уходила текущей
+     * датой, а не датой отмены. Доход задним числом переезжал из закрытого
+     * месяца в открытый.
+     */
+    public function test_late_correction_stays_in_the_month_of_cancellation(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $booking = $this->makeBooking(now()->addDays(20)->toDateString(), 7);
+        $booking->update(['status' => 'AGREED']);
+        $this->pay($booking, 'deposit', 90000);
+
+        $this->putJson("/api/events/{$booking->id}", [
+            'status' => 'CANCELLED', 'cancelled_reason' => 'Клиент отказался',
+        ])->assertOk();
+
+        $cancelledOn = $booking->fresh()->cancelled_at->toDateString();
+
+        // Полтора месяца спустя администратор дописывает комментарий —
+        // запись «трогают», и updated_at уезжает на сегодня.
+        $this->travel(45)->days();
+        $this->putJson("/api/events/{$booking->id}", [
+            'comment' => 'Клиент просил перезвонить в следующем сезоне',
+        ])->assertOk();
+        $this->assertNotSame($cancelledOn, $booking->fresh()->updated_at->toDateString(),
+            'Сценарий не воспроизводит проблему: updated_at не сдвинулся.');
+
+        // И тогда же владелец согласовал возврат части задатка.
+        $booking->fresh()->payments()->create([
+            'company_id' => $this->company->id, 'type' => 'refund', 'amount' => 30000,
+            'method' => 'cash', 'account_id' => $this->account->id, 'date' => now()->toDateString(),
+        ]);
+        $this->costs->recogniseRevenue($booking->fresh(), $this->owner->id);
+
+        $rows = Transaction::where('reference_id', $booking->id)
+            ->where('reference_type', EventBooking::class)
+            ->where('ledger_event', LedgerEvent::FORFEITED_DEPOSIT)
+            ->orderBy('id')->get();
+
+        // Поправка на −30 000 ₸ обязана лечь датой отмены, а не сегодняшней.
+        $this->assertCount(2, $rows, 'Поправка не была признана.');
+        $this->assertEqualsWithDelta(-30000.0, (float) $rows[1]->amount, 0.01);
+
+        foreach ($rows as $row) {
+            $this->assertSame($cancelledOn, $row->date->toDateString(),
+                'Доход от удержанного задатка ушёл из месяца отмены.');
+        }
+
+        $this->assertEqualsWithDelta(60000.0, (float) $rows->sum('amount'), 0.01);
+    }
 }

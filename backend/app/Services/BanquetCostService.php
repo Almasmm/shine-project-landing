@@ -312,12 +312,13 @@ class BanquetCostService
     }
 
     /**
-     * Дата отмены. Точной отметки в брони нет, поэтому берём момент
-     * последнего изменения — он и есть день, когда бронь стала отменённой.
+     * Дата отмены — отдельное поле, а не «когда запись трогали последний
+     * раз». Иначе правка комментария к отменённой броне переносила бы
+     * доход от удержанного задатка в другой месяц.
      */
     private function cancellationDate(EventBooking $booking): string
     {
-        return ($booking->updated_at ?? now())->toDateString();
+        return ($booking->cancelled_at ?? $booking->updated_at ?? now())->toDateString();
     }
 
     /** Довести признанный доход до целевого, не переписывая историю. */
