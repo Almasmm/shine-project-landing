@@ -821,12 +821,17 @@ class BanquetHistorySeeder extends Seeder
             ['delivery', 150000, 25],
         ];
 
-        for ($m = 12; $m >= 1; $m--) {
+        // Включая текущий месяц: аренда и ФОТ платятся в его начале, и без
+        // них экран «Финансы» на периоде по умолчанию показывал расход 0.
+        for ($m = 12; $m >= 0; $m--) {
             $monthStart = now()->copy()->subMonths($m)->startOfMonth();
 
             foreach ($plan as [$slug, $base, $jitter]) {
                 $amount = $jitter ? (int) round($base * mt_rand(100 - $jitter, 100 + $jitter) / 100, -3) : $base;
                 $date = $monthStart->copy()->addDays(mt_rand(0, 5));
+                if ($date->isFuture()) {
+                    $date = now()->copy();
+                }
 
                 Transaction::create([
                     'company_id' => $company->id,
