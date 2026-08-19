@@ -327,6 +327,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/owner/ingredient-prices', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'ingredientPrices']);
     Route::get('/owner/receivables', [\App\Http\Controllers\Api\OwnerAnalyticsController::class, 'receivables']);
 
+    // Залы: у каждого свой календарь, журнал банкетов и своя экономика (§3)
+    Route::get('/halls/{hall}', [\App\Http\Controllers\Api\HallController::class, 'show']);
+    Route::get('/restaurants/{restaurant}/halls-summary', [\App\Http\Controllers\Api\HallController::class, 'summary']);
+
     // Restaurants admin
     Route::get('/restaurants', [RestaurantAdminController::class, 'index']);
     Route::post('/restaurants', [RestaurantAdminController::class, 'store']);

@@ -1,13 +1,17 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Plus, Pencil, DoorOpen } from 'lucide-react'
+import { Plus, Pencil, DoorOpen, ChevronRight } from 'lucide-react'
 import { api, apiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
+import { useFilters } from '@/context/FiltersContext'
+import { Money } from '@/components/dashboard'
 import {
-  Card, CardHeader, Table, Th, Td, Button, Badge, Field, Input, Textarea,
+  Card, CardHeader, Table, Th, Td, Button, Field, Input, Textarea,
   Dialog, EmptyState,
 } from '@/components/ui'
+import { formatDate, pct } from '@/lib/format'
 import { tr } from '@/lib/i18n'
 
 /*
@@ -41,12 +45,20 @@ function limits(min, max) {
 
 export default function EventSpacesCard({ restaurantId }) {
   const { can } = useAuth()
+  const { params } = useFilters()
   const qc = useQueryClient()
   const [editing, setEditing] = useState(null) // null | 'new' | space
 
   const { data: restaurant } = useQuery({
     queryKey: ['restaurant-info', String(restaurantId)],
     queryFn: () => api.get(`/restaurants/${restaurantId}`).then((r) => r.data.data),
+  })
+
+  // Сводка по залам заняла место «ближайших мероприятий»: они переехали
+  // на страницу зала, где им и место (§3 ТЗ).
+  const { data: summary } = useQuery({
+    queryKey: ['halls-summary', String(restaurantId), params],
+    queryFn: () => api.get(`/restaurants/${restaurantId}/halls-summary`, { params }).then((r) => r.data.data.halls),
   })
 
   const save = useMutation({
@@ -64,12 +76,13 @@ export default function EventSpacesCard({ restaurantId }) {
 
   const spaces = restaurant?.event_spaces ?? []
   const canManage = can('manage_restaurants')
+  const byId = Object.fromEntries((summary ?? []).map((h) => [h.id, h]))
 
   return (
     <Card>
       <CardHeader
         title="Залы"
-        subtitle="У зала свои границы на поминки (Ас) и на банкет. Календарь и брони проверяют те, что соответствуют типу события; прочерк означает, что зал такие мероприятия не проводит."
+        subtitle="Ближайшая дата, загрузка и результат по каждому залу за выбранный период. Прочерк в границах означает, что зал такие мероприятия не проводит."
         action={
           canManage && (
             <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
@@ -90,39 +103,66 @@ export default function EventSpacesCard({ restaurantId }) {
           <thead>
             <tr>
               <Th>{tr('Зал')}</Th>
-              <Th className="text-right">{tr('Банкет, гостей')}</Th>
-              <Th className="text-right">{tr('Ас (поминки), гостей')}</Th>
-              <Th className="text-right">{tr('Столов')}</Th>
-              <Th>{tr('Статус')}</Th>
+              <Th className="text-right">{tr('Банкет')}</Th>
+              <Th className="text-right">{tr('Ас')}</Th>
+              <Th>{tr('Ближайшая дата')}</Th>
+              <Th className="text-right">{tr('Загрузка')}</Th>
+              <Th className="text-right">{tr('Выручка')}</Th>
+              <Th className="text-right">{tr('Чистая прибыль')}</Th>
               {canManage && <Th className="text-right" />}
             </tr>
           </thead>
           <tbody>
-            {spaces.map((space) => (
-              <tr key={space.id} className="hover:bg-cream/50">
-                <Td>
-                  <p className="font-medium text-espresso">{space.name}</p>
-                  {space.description && (
-                    <p className="mt-0.5 max-w-md text-[12px] leading-snug text-stone">{space.description}</p>
-                  )}
-                </Td>
-                <Td className="text-right tabular-nums">{limits(space.min_guests_banquet, space.capacity_banquet)}</Td>
-                <Td className="text-right tabular-nums">{limits(space.min_guests_memorial, space.capacity_memorial)}</Td>
-                <Td className="text-right tabular-nums">{space.tables_count || '—'}</Td>
-                <Td>
-                  <Badge tone={space.is_active ? 'green' : 'neutral'}>
-                    {tr(space.is_active ? 'Работает' : 'Закрыт')}
-                  </Badge>
-                </Td>
-                {canManage && (
-                  <Td className="text-right">
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(space)}>
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
+            {spaces.map((space) => {
+              const s = byId[space.id]
+              return (
+                <tr key={space.id} className="hover:bg-cream/50">
+                  {/* Зал ведет на свою страницу: календарь, журнал, экономика */}
+                  <Td>
+                    <Link
+                      to={`/dashboard/restaurants/${restaurantId}/halls/${space.id}`}
+                      className="group inline-flex items-center gap-1.5 font-medium text-espresso hover:text-gold-dark"
+                    >
+                      {space.name}
+                      <ChevronRight className="h-3.5 w-3.5 text-mist transition-transform group-hover:translate-x-0.5 group-hover:text-gold-dark" />
+                    </Link>
+                    <p className="mt-0.5 text-[12px] text-mist">
+                      {space.tables_count ? tr('{n} столов', { n: space.tables_count }) : tr('столы не заданы')}
+                      {!space.is_active && ` · ${tr('закрыт')}`}
+                    </p>
                   </Td>
-                )}
-              </tr>
-            ))}
+                  <Td className="text-right tabular-nums">{limits(space.min_guests_banquet, space.capacity_banquet)}</Td>
+                  <Td className="text-right tabular-nums">{limits(space.min_guests_memorial, space.capacity_memorial)}</Td>
+                  <Td className="whitespace-nowrap">
+                    {s?.next_event ? (
+                      <>
+                        <p>{formatDate(s.next_event.date)}</p>
+                        <p className="text-[12px] text-mist">
+                          {s.next_event.customer} · {s.next_event.seats} {tr('мест')}
+                        </p>
+                      </>
+                    ) : (
+                      <span className="text-mist">—</span>
+                    )}
+                  </Td>
+                  <Td className="text-right tabular-nums">
+                    {s ? pct(s.day_utilization) : '—'}
+                    <p className="text-[12px] text-mist">{s ? tr('{n} банкетов', { n: s.banquets }) : ''}</p>
+                  </Td>
+                  <Td className="text-right tabular-nums"><Money value={s?.revenue} /></Td>
+                  <Td className="text-right tabular-nums">
+                    <Money value={s?.net_profit} className={s?.net_profit < 0 ? 'text-loss' : undefined} />
+                  </Td>
+                  {canManage && (
+                    <Td className="text-right">
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(space)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </Td>
+                  )}
+                </tr>
+              )
+            })}
           </tbody>
         </Table>
       )}

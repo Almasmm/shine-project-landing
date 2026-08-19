@@ -3,13 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts'
-import { ArrowLeft, CalendarRange, Boxes, Scale } from 'lucide-react'
+import { ArrowLeft, Boxes, Scale } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { KpiCard, ChartCard, Money, ChartTooltip } from '@/components/dashboard'
-import { Card, CardHeader, Badge, ErrorState, Skeleton } from '@/components/ui'
-import { money, pct, formatDate, formatTime, formatDateShort } from '@/lib/format'
-import { CHART_COLORS, EVENT_STATUSES, EVENT_TYPES } from '@/lib/utils'
+import { Card, ErrorState, Skeleton } from '@/components/ui'
+import { money, pct, formatDateShort } from '@/lib/format'
+import { CHART_COLORS } from '@/lib/utils'
 import EventSpacesCard from './EventSpacesCard'
 
 export default function RestaurantDashboard() {
@@ -96,65 +96,27 @@ export default function RestaurantDashboard() {
         </ResponsiveContainer>
       </ChartCard>
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        {/* Upcoming events */}
-        <Card className="xl:col-span-2">
-          <CardHeader
-            title="Ближайшие мероприятия"
-            action={<Link to="/dashboard/events" className="text-[13px] font-medium text-gold-dark hover:underline">Все мероприятия</Link>}
-          />
-          <div className="divide-y divide-espresso/6">
-            {(data?.upcoming_events || []).map((ev) => {
-              const meta = EVENT_STATUSES[ev.status] || EVENT_STATUSES.NEW
-              return (
-                <div key={ev.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-                  <div className="flex items-center gap-3.5">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cream">
-                      <CalendarRange className="h-4.5 w-4.5 text-gold-dark" />
-                    </span>
-                    <div>
-                      <p className="text-[13.5px] font-medium text-espresso">
-                        {formatDate(ev.date)} · {formatTime(ev.start_time)} · {ev.guests} гостей
-                      </p>
-                      <p className="text-[12.5px] text-stone">
-                        {EVENT_TYPES[ev.event_type]} · {ev.customer?.name} · {ev.event_space?.name || 'зал не выбран'}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge tone={meta.tone}>{meta.label}</Badge>
-                </div>
-              )
-            })}
-            {!data?.upcoming_events?.length && !isLoading && (
-              <p className="px-6 py-8 text-center text-[13.5px] text-stone">Ближайших мероприятий нет</p>
-            )}
+      {/* Балансовые виджеты. «Ближайшие мероприятия» переехали на страницу
+          зала: они всегда были про зал, а не про ресторан целиком (§3 ТЗ). */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Card className="p-5">
+          <div className="flex items-center gap-2 text-[12.5px] uppercase tracking-wider text-stone">
+            <Boxes className="h-4 w-4 text-gold" /> Стоимость запасов
           </div>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-espresso"><Money value={data?.inventory_value} /></p>
         </Card>
-
-        {/* Balance widgets */}
-        <div className="space-y-4">
-          <Card className="p-5">
-            <div className="flex items-center gap-2 text-[12.5px] uppercase tracking-wider text-stone">
-              <Boxes className="h-4 w-4 text-gold" /> Стоимость запасов
-            </div>
-            <p className="tabular-nums mt-2 text-2xl font-bold text-espresso"><Money value={data?.inventory_value} /></p>
-          </Card>
-          <Card className="p-5">
-            <div className="flex items-center gap-2 text-[12.5px] uppercase tracking-wider text-stone">
-              <Scale className="h-4 w-4 text-gold" /> Задолженности
-            </div>
-            <div className="mt-3 space-y-2 text-[13.5px]">
-              <div className="flex justify-between">
-                <span className="text-stone">Мы должны</span>
-                <Money value={data?.payables} className="font-semibold text-loss" />
-              </div>
-              <div className="flex justify-between">
-                <span className="text-stone">Нам должны</span>
-                <Money value={data?.receivables} className="font-semibold text-profit" />
-              </div>
-            </div>
-          </Card>
-        </div>
+        <Card className="p-5">
+          <div className="flex items-center gap-2 text-[12.5px] uppercase tracking-wider text-stone">
+            <Scale className="h-4 w-4 text-gold" /> Мы должны
+          </div>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-loss"><Money value={data?.payables} /></p>
+        </Card>
+        <Card className="p-5">
+          <div className="flex items-center gap-2 text-[12.5px] uppercase tracking-wider text-stone">
+            <Scale className="h-4 w-4 text-gold" /> Нам должны
+          </div>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-profit"><Money value={data?.receivables} /></p>
+        </Card>
       </div>
     </div>
   )
