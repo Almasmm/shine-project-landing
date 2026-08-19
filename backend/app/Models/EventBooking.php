@@ -101,6 +101,15 @@ class EventBooking extends Model
         return $this->hasMany(WaiterShift::class);
     }
 
+    /** Открытая дебиторка по мероприятию: остаток, который клиент должен. */
+    public function receivable()
+    {
+        return $this->hasOne(Debt::class, 'reference_id')
+            ->where('reference_type', static::class)
+            ->where('type', 'receivable')
+            ->whereNot('status', 'PAID');
+    }
+
     /** Сдельная выплата поварам за этот банкет (§11.5). */
     public function cookPayout()
     {

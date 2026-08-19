@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ChevronLeft, ChevronRight, List, CalendarDays, Users, Phone, Mail, Hourglass, Plus } from 'lucide-react'
+import {
+  ChevronLeft, ChevronRight, List, CalendarDays, Users, Phone, Mail, Hourglass, Plus,
+  ArrowLeft, SlidersHorizontal, ChevronDown,
+} from 'lucide-react'
 import { api, apiError } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
 import { useAuth } from '@/context/AuthContext'
@@ -12,28 +16,56 @@ import { formatDate, formatTime, money } from '@/lib/format'
 import { useI18n, tr } from '@/lib/i18n'
 import { cn, EVENT_TYPES, EVENT_STATUSES, EVENT_SOURCES, PAYMENT_PHASES, PAYMENT_METHODS, BOOKING_OPTIONS } from '@/lib/utils'
 
+/* Три состояния, которыми оперирует администратор, плюс «все». */
+const SCOPES = [
+  ['', 'Все'],
+  ['upcoming', 'Будущие'],
+  ['completed', 'Проведено'],
+  ['cancelled', 'Отменено'],
+]
+
+const EMPTY_FILTERS = {
+  status: '',
+  event_space_id: '',
+  event_type: '',
+  banquet_menu_id: '',
+  manager_id: '',
+  date_from: '',
+  date_to: '',
+  has_debt: false,
+}
+
 export default function EventsCrm() {
   const { t } = useI18n()
   const { params } = useFilters()
+  const navigate = useNavigate()
   const [view, setView] = useState('list')
   const [page, setPage] = useState(1)
-  const [status, setStatus] = useState('')
+  const [scope, setScope] = useState('')
   const [search, setSearch] = useState('')
-  const [detailId, setDetailId] = useState(null)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+
+  // Карточка мероприятия — отдельная страница, а не модалка: в модалку
+  // полный отчет банкета не помещался.
+  const openEvent = (id) => navigate(`/dashboard/events/${id}`)
 
   // Переход между связанными бронями (§5.1): открытая карточка просит
   // открыть соседнюю по группе.
   useEffect(() => {
-    const handler = (e) => setDetailId(e.detail)
+    const handler = (e) => navigate(`/dashboard/events/${e.detail}`)
     window.addEventListener('open-booking', handler)
     return () => window.removeEventListener('open-booking', handler)
-  }, [])
+  }, [navigate])
+
+  const activeFilters = Object.entries(filters).filter(([, v]) => v !== '' && v !== false).length
 
   const listParams = {
     restaurant_id: params.restaurant_id,
     page,
-    status: status || undefined,
+    scope: scope || undefined,
     search: search || undefined,
+    ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v !== false)),
   }
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -52,7 +84,7 @@ export default function EventsCrm() {
           <p className="mt-1 text-[13.5px] text-stone">{t('Заявки с сайта и воронка мероприятий')}</p>
         </div>
         <div className="flex max-w-full flex-wrap items-center gap-2.5">
-          <ExportButton dataset="events" params={{ status: status || undefined }} />
+          <ExportButton dataset="events" params={{ scope: scope || undefined }} />
           <div className="flex max-w-full overflow-x-auto border border-gold/30 bg-white">
           {[
             ['list', 'Список', List],
@@ -76,13 +108,40 @@ export default function EventsCrm() {
 
       {view === 'list' ? (
         <Card>
-          <div className="flex flex-wrap gap-3 px-6 pb-2 pt-5">
-            <Input placeholder="Поиск по номеру, имени, телефону..." className="max-w-xs" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
-            <Select className="max-w-[200px]" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
-              <option value="">{tr('Все статусы')}</option>
-              {Object.entries(EVENT_STATUSES).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
-            </Select>
+          {/* Три состояния наверх кнопками, остальное — в выпадающий блок:
+              администратор 90% времени работает именно этими тремя. */}
+          <div className="flex flex-wrap items-center gap-3 px-6 pb-3 pt-5">
+            <Segmented
+              value={scope}
+              onChange={(v) => { setScope(v); setPage(1) }}
+              options={SCOPES.map(([v, l]) => [v, tr(l)])}
+            />
+            <Input
+              placeholder="Поиск по номеру, имени, телефону..."
+              className="max-w-xs"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            />
+            <Button
+              variant={activeFilters ? 'gold' : 'outline'}
+              className="ml-auto"
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {tr('Фильтры')}
+              {activeFilters > 0 && ` (${activeFilters})`}
+              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', filtersOpen && 'rotate-180')} />
+            </Button>
           </div>
+
+          {filtersOpen && (
+            <ListFilters
+              value={filters}
+              restaurantId={params.restaurant_id}
+              onChange={(next) => { setFilters(next); setPage(1) }}
+              onReset={() => { setFilters(EMPTY_FILTERS); setPage(1) }}
+            />
+          )}
 
           {isLoading ? (
             <LoadingState rows={8} />
@@ -107,7 +166,7 @@ export default function EventsCrm() {
                   {data.data.map((ev) => {
                     const meta = EVENT_STATUSES[ev.status] || EVENT_STATUSES.NEW
                     return (
-                      <tr key={ev.id} className="cursor-pointer hover:bg-cream/50" onClick={() => setDetailId(ev.id)}>
+                      <tr key={ev.id} className="cursor-pointer hover:bg-cream/50" onClick={() => openEvent(ev.id)}>
                         <Td className="font-medium">{ev.public_id}</Td>
                         <Td>
                           <p className="font-medium">{ev.customer?.name}</p>
@@ -135,12 +194,100 @@ export default function EventsCrm() {
           )}
         </Card>
       ) : view === 'calendar' ? (
-        <EventCalendar restaurantParams={params} onSelect={setDetailId} />
+        <EventCalendar restaurantParams={params} onSelect={openEvent} />
       ) : (
         <WaitlistView restaurantParams={params} />
       )}
 
-      {detailId && <EventDetail id={detailId} onClose={() => setDetailId(null)} />}
+    </div>
+  )
+}
+
+/* --------------------------------------------------------- List filters ---- */
+
+/*
+ * Редкие фильтры живут в выпадающем блоке: над списком остаются только
+ * три состояния, которыми администратор пользуется постоянно.
+ */
+function ListFilters({ value, restaurantId, onChange, onReset }) {
+  const set = (key) => (e) =>
+    onChange({ ...value, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+
+  const { data: spaces } = useQuery({
+    queryKey: ['filter-spaces', restaurantId],
+    queryFn: () => api.get('/restaurants', { params: { with_spaces: 1 } }).then((r) => r.data.data),
+    staleTime: 300000,
+  })
+
+  const { data: menus } = useQuery({
+    queryKey: ['filter-menus', restaurantId],
+    queryFn: () => api.get('/banquet-menus', { params: { restaurant_id: restaurantId } }).then((r) => r.data.data),
+    staleTime: 300000,
+  })
+
+  const { data: managers } = useQuery({
+    queryKey: ['filter-managers'],
+    queryFn: () => api.get('/admin-tasks/assignees').then((r) => r.data.data),
+    staleTime: 300000,
+  })
+
+  const hallOptions = (spaces || [])
+    .flatMap((r) => (r.event_spaces || []).map((sp) => ({ ...sp, restaurant: r.name })))
+
+  return (
+    <div className="border-t border-espresso/8 bg-cream/40 px-6 py-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Статус">
+          <Select value={value.status} onChange={set('status')}>
+            <option value="">{tr('Любой')}</option>
+            {Object.entries(EVENT_STATUSES).map(([v, m]) => <option key={v} value={v}>{tr(m.label)}</option>)}
+          </Select>
+        </Field>
+        <Field label="Зал">
+          <Select value={value.event_space_id} onChange={set('event_space_id')}>
+            <option value="">{tr('Любой')}</option>
+            {hallOptions.map((sp) => (
+              <option key={sp.id} value={sp.id}>{sp.restaurant} — {sp.name}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Тип мероприятия">
+          <Select value={value.event_type} onChange={set('event_type')}>
+            <option value="">{tr('Любой')}</option>
+            {Object.entries(EVENT_TYPES).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
+          </Select>
+        </Field>
+        <Field label="Меню">
+          <Select value={value.banquet_menu_id} onChange={set('banquet_menu_id')}>
+            <option value="">{tr('Любое')}</option>
+            {(menus || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Менеджер">
+          <Select value={value.manager_id} onChange={set('manager_id')}>
+            <option value="">{tr('Любой')}</option>
+            {(managers || []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Дата с">
+          <Input type="date" value={value.date_from} onChange={set('date_from')} />
+        </Field>
+        <Field label="Дата по">
+          <Input type="date" value={value.date_to} onChange={set('date_to')} />
+        </Field>
+        <div className="flex items-end justify-between gap-3">
+          <label className="flex cursor-pointer items-center gap-2 pb-2 text-[13px] text-walnut">
+            <input
+              type="checkbox"
+              className="h-4 w-4 cursor-pointer accent-[#C9A84C]"
+              checked={value.has_debt}
+              onChange={set('has_debt')}
+            />
+            {tr('Только с долгом')}
+          </label>
+          <Button variant="ghost" size="sm" onClick={onReset}>{tr('Сбросить')}</Button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -659,7 +806,46 @@ function CustomerCardDialog({ customerId, onClose }) {
 }
 
 /* --------------------------------------------------------------- Detail ---- */
-function EventDetail({ id, onClose }) {
+
+/*
+ * Карточка мероприятия. Раньше жила только модальным окном, из-за чего
+ * половина отчета в него не помещалась. Теперь по умолчанию это страница
+ * /dashboard/events/:id, а модалка осталась для быстрого просмотра из
+ * календаря.
+ */
+function DetailShell({ ev, onClose, standalone, children }) {
+  if (!standalone) {
+    return (
+      <Dialog open onOpenChange={onClose} title={ev ? `Заявка ${ev.public_id}` : 'Загрузка...'} wide>
+        {children}
+      </Dialog>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-4">
+        <Link
+          to="/dashboard/events"
+          className="rounded-lg border border-espresso/15 bg-white p-2 text-stone transition-colors hover:text-espresso"
+        >
+          <ArrowLeft className="h-4.5 w-4.5" />
+        </Link>
+        <div>
+          <p className="text-[12.5px] uppercase tracking-wider text-stone">
+            {ev ? `${ev.restaurant?.name ?? ''}${ev.event_space?.name ? ' · '+ev.event_space.name : ''}` : ''}
+          </p>
+          <h1 className="font-serif text-[30px] font-medium text-espresso">
+            {ev ? `Мероприятие ${ev.public_id}` : tr('Загрузка...')}
+          </h1>
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export function EventDetail({ id, onClose, standalone = false }) {
   const qc = useQueryClient()
 
   const { data, isLoading } = useQuery({
@@ -714,7 +900,7 @@ function EventDetail({ id, onClose }) {
     .filter(([v]) => v === ev?.status || v !== 'CONFIRMED')
 
   return (
-    <Dialog open onOpenChange={onClose} title={ev ? `Заявка ${ev.public_id}` : 'Загрузка...'} wide>
+    <DetailShell ev={ev} onClose={onClose} standalone={standalone}>
       {isLoading || !ev ? (
         <LoadingState rows={5} />
       ) : (
@@ -905,7 +1091,7 @@ function EventDetail({ id, onClose }) {
           )}
         </div>
       )}
-    </Dialog>
+    </DetailShell>
   )
 }
 

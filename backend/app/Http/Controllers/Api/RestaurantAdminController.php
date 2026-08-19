@@ -22,6 +22,9 @@ class RestaurantAdminController extends Controller
         $ids = $this->restaurantScope($request);
 
         $restaurants = Restaurant::withCount('eventSpaces')
+            // Списку залов для фильтров не нужна отдельная ручка: он тот же,
+            // что и в карточке ресторана.
+            ->when($request->boolean('with_spaces'), fn ($q) => $q->with('eventSpaces:id,restaurant_id,name'))
             ->where('company_id', $request->user()->company_id)
             ->whereIn('id', $ids)
             ->when($request->query('archived'), fn ($q) => $q->onlyTrashed()->whereIn('id', $ids))

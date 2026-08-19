@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\CookRate;
+use App\Models\Customer;
 use App\Models\Debt;
+use App\Models\EventBooking;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Support\SetsUpCompany;
@@ -52,6 +54,52 @@ class Queue1MergedScreensTest extends TestCase
             array_column($rows, 'status'),
             'Просроченные долги должны идти первыми.'
         );
+    }
+
+    /**
+     * Таб-кнопки над списком мероприятий: три состояния, которыми
+     * оперирует администратор, плюс «все». Раньше был только выпадающий
+     * список из восьми статусов.
+     */
+    public function test_event_tabs_split_upcoming_completed_and_cancelled(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $customer = Customer::create([
+            'company_id' => $this->company->id, 'name' => 'Клиент', 'phone' => '+77770000033',
+        ]);
+
+        $make = function (string $status, string $date) use ($customer) {
+            return EventBooking::create([
+                'public_id' => EventBooking::generatePublicId(),
+                'company_id' => $this->company->id,
+                'restaurant_id' => $this->restaurant->id,
+                'event_space_id' => $this->space->id,
+                'customer_id' => $customer->id,
+                'date' => $date,
+                'start_time' => '17:00:00', 'end_time' => '22:00:00',
+                'duration_hours' => 5, 'duration_minutes' => 300,
+                'guests' => 20, 'seats' => 20,
+                'event_type' => 'WEDDING', 'status' => $status,
+            ]);
+        };
+
+        $future = $make('CONFIRMED', now()->addDays(10)->toDateString());
+        $done = $make('COMPLETED', now()->subDays(10)->toDateString());
+        $cancelled = $make('CANCELLED', now()->subDays(5)->toDateString());
+        $lost = $make('LOST', now()->subDays(6)->toDateString());
+        // Подтвержденный, но уже прошедший — не «будущий».
+        $past = $make('CONFIRMED', now()->subDays(2)->toDateString());
+
+        $ids = fn (string $scope) => collect(
+            $this->getJson('/api/events?scope='.$scope)->assertOk()->json('data')
+        )->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$future->id], $ids('upcoming'));
+        $this->assertSame([$done->id], $ids('completed'));
+        $this->assertSame(collect([$cancelled->id, $lost->id])->sort()->values()->all(), $ids('cancelled'));
+        $this->assertCount(5, $ids(''));
+        $this->assertContains($past->id, $ids(''));
     }
 
     /**

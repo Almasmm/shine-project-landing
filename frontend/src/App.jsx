@@ -20,12 +20,13 @@ const ResetPassword = lazy(() => import('@/pages/auth/ResetPassword'))
 // Dashboard
 const Overview = lazy(() => import('@/pages/dashboard/Overview'))
 const RestaurantDashboard = lazy(() => import('@/pages/dashboard/RestaurantDashboard'))
+const HallDashboard = lazy(() => import('@/pages/dashboard/HallDashboard'))
+const EventPage = lazy(() => import('@/pages/dashboard/EventPage'))
 const RestaurantsAdmin = lazy(() => import('@/pages/dashboard/RestaurantsAdmin'))
 const EventsCrm = lazy(() => import('@/pages/dashboard/EventsCrm'))
 const PaymentControl = lazy(() => import('@/pages/dashboard/PaymentControl'))
 const Tasks = lazy(() => import('@/pages/dashboard/Tasks'))
 const BanquetMenus = lazy(() => import('@/pages/dashboard/BanquetMenus'))
-const BanquetReports = lazy(() => import('@/pages/dashboard/BanquetReports'))
 // Финансы, Склад и Команда собирают бывшие отдельные страницы вкладками;
 // сами страницы остаются в кодовой базе и импортируются оттуда.
 const Team = lazy(() => import('@/pages/dashboard/Team'))
@@ -116,11 +117,17 @@ export default function App() {
             <Route index element={<Overview />} />
             <Route path="restaurants" element={<RestaurantsAdmin />} />
             <Route path="restaurants/:id" element={<RestaurantDashboard />} />
+            {/* Зал — самостоятельный объект: свой календарь, журнал, экономика */}
+            <Route path="restaurants/:id/halls/:hallId" element={<HallDashboard />} />
             <Route path="events" element={<EventsCrm />} />
+            {/* Полный отчет банкета не помещался в модальное окно */}
+            <Route path="events/:id" element={<EventPage />} />
             <Route path="payment-control" element={<PaymentControl />} />
             <Route path="tasks" element={<Tasks />} />
             <Route path="banquet-menus" element={<BanquetMenus />} />
-            <Route path="banquet-reports" element={<BanquetReports />} />
+            {/* Отчет живет в карточке мероприятия; очередь на утверждение
+                и отмененные события — в панели владельца */}
+            <Route path="banquet-reports" element={<Navigate to="/dashboard/owner" replace />} />
             <Route path="owner" element={<OwnerPanel />} />
             <Route path="sales" element={<Sales />} />
             <Route path="pnl" element={<Pnl />} />

@@ -25,7 +25,23 @@ class EventCrmController extends Controller
             ->where('company_id', $request->user()->company_id)
             ->whereIn('restaurant_id', $ids)
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            // Таб-кнопки над списком: три состояния, которыми оперирует
+            // администратор, плюс «все».
+            ->when($request->query('scope'), fn ($q, $scope) => match ($scope) {
+                'upcoming' => $q->where('date', '>=', now()->toDateString())
+                    ->whereNotIn('status', EventBooking::TERMINAL_STATUSES),
+                'completed' => $q->where('status', 'COMPLETED'),
+                'cancelled' => $q->whereIn('status', ['CANCELLED', 'LOST']),
+                default => $q,
+            })
             ->when($request->query('event_space_id'), fn ($q, $s) => $q->where('event_space_id', $s))
+            ->when($request->query('event_type'), fn ($q, $t) => $q->where('event_type', $t))
+            ->when($request->query('banquet_menu_id'), fn ($q, $m) => $q->whereHas(
+                'menuVersion', fn ($v) => $v->where('banquet_menu_id', $m)
+            ))
+            // Долг живет отдельной дебиторкой — по ней и фильтруем,
+            // чтобы не считать инвойс построчно ради одного условия.
+            ->when($request->boolean('has_debt'), fn ($q) => $q->whereHas('receivable'))
             ->when($request->query('manager_id'), fn ($q, $m) => $q->where('manager_id', $m))
             ->when($request->query('date_from'), fn ($q, $d) => $q->where('date', '>=', $d))
             ->when($request->query('date_to'), fn ($q, $d) => $q->where('date', '<=', $d))
