@@ -119,6 +119,9 @@ class BanquetHistorySeeder extends Seeder
         // --- Смены официантов: явки, неявки, оплата -----------------------------------
         $this->seedShifts($company);
 
+        // --- Складской оборот: приход под потребность, выдачи на банкеты ------------
+        $this->seedConsumptionFlow($company, $restaurants);
+
         // --- История закупочных цен: помесячные приемки для аналитики владельца ------
         $this->seedPriceHistory($company);
 
@@ -757,6 +760,9 @@ class BanquetHistorySeeder extends Seeder
         }
 
         // [название, месячный дрейф в процентах]
+        // Продукты сюда не входят: с переходом на учет по потреблению они
+        // идут через склад — приход, оплата поставщику, выдача на банкет.
+        // Месячная заглушка дублировала бы реальные выдачи.
         $plan = [
             ['Конина', 2.5], ['Казы', 2.2], ['Говядина вырезка', 1.8], ['Курица фермерская', 1.2],
             ['Лосось охлажденный', 2.8], ['Мука 00', 0.8], ['Картофель', -0.5], ['Томаты розовые', 1.5],
@@ -813,7 +819,6 @@ class BanquetHistorySeeder extends Seeder
             ['rent', $rent, 0],
             ['payroll', (int) ($rent * 1.3), 8],
             ['utilities', 450000, 25],
-            ['products', (int) ($rent * 0.9), 30],
             ['waiters', 600000, 20],
             ['laundry', 120000, 15],
             ['cleaning', 90000, 20],
@@ -893,5 +898,166 @@ class BanquetHistorySeeder extends Seeder
                 $inventory->receivePurchaseOrder($order->fresh('items'), $admin->id);
             }
         }
+    }
+
+    /**
+     * Складской оборот под учет по потреблению.
+     *
+     * Расход на продукты теперь возникает в момент выдачи на банкет, а не
+     * при оплате поставщику. Без выдач демо показало бы нулевую
+     * себестоимость и стопроцентную маржу, поэтому история наполняется
+     * тем же путем, которым ходит живой ресторан: приход на склад под
+     * потребность месяца, оплата поставщику, выдачи на банкеты и возврат
+     * остатков.
+     *
+     * Потребность считается один раз на версию меню и масштабируется
+     * столами: 1931 бронь иначе пересчитывала бы техкарты построчно.
+     */
+    private function seedConsumptionFlow(Company $company, $restaurants): void
+    {
+        $inventory = app(InventoryService::class);
+        $costs = app(\App\Services\BanquetCostService::class);
+        $productsCat = $this->expenseCat['products'] ?? null;
+
+        foreach ($restaurants as $restaurant) {
+            $warehouse = \App\Models\Warehouse::where('restaurant_id', $restaurant->id)->first();
+            $supplier = \App\Models\Supplier::where('company_id', $company->id)->inRandomOrder()->first();
+            if (! $warehouse || ! $supplier) {
+                continue;
+            }
+
+            $bookings = EventBooking::with('restaurant:id,seats_per_table')
+                ->where('restaurant_id', $restaurant->id)
+                ->whereIn('status', ['CONFIRMED', 'COMPLETED'])
+                ->whereNotNull('banquet_menu_version_id')
+                ->orderBy('date')
+                ->get();
+
+            // Потребность по месяцам, чтобы приход шел под реальный расход.
+            $byMonth = [];
+            $demandOf = [];
+            foreach ($bookings as $booking) {
+                $demand = $this->demandFor($costs, $booking);
+                if (! $demand) {
+                    continue;
+                }
+                $demandOf[$booking->id] = $demand;
+                $month = $booking->date->format('Y-m');
+                foreach ($demand as $productId => $qty) {
+                    $byMonth[$month][$productId] = round(($byMonth[$month][$productId] ?? 0) + $qty, 3);
+                }
+            }
+
+            foreach ($byMonth as $month => $demand) {
+                // Приход в начале месяца с запасом: закуп идет вперед расхода.
+                $receiptDate = \Carbon\Carbon::parse($month.'-01');
+                $total = 0;
+
+                foreach ($demand as $productId => $qty) {
+                    $product = \App\Models\InventoryProduct::find($productId);
+                    if (! $product) {
+                        continue;
+                    }
+                    $buyQty = round($qty * 1.15, 3);
+                    $price = round((float) $product->avg_price * mt_rand(95, 108) / 100, 2);
+                    $total += $buyQty * $price;
+
+                    $inventory->applyMovement(
+                        companyId: $company->id,
+                        warehouseId: $warehouse->id,
+                        productId: $product->id,
+                        type: 'RECEIPT',
+                        quantity: $buyQty,
+                        unitCost: $price,
+                        note: 'Закуп на '.$receiptDate->translatedFormat('F Y'),
+                    );
+                }
+
+                if ($total <= 0) {
+                    continue;
+                }
+
+                // Оплата поставщику - движение денег, не расход.
+                Transaction::create([
+                    ...\App\Support\LedgerEvent::flags(\App\Support\LedgerEvent::SUPPLIER_PAYMENT),
+                    'company_id' => $company->id,
+                    'restaurant_id' => $restaurant->id,
+                    'account_id' => $this->bank->id,
+                    'category_id' => $productsCat,
+                    'type' => 'expense',
+                    'status' => 'PAID',
+                    'amount' => round($total, 2),
+                    'date' => $receiptDate->toDateString(),
+                    'paid_date' => $receiptDate->toDateString(),
+                    'payment_method' => 'cash',
+                    'counterparty_name' => $supplier->name,
+                    'description' => 'Оплата поставщику за '.$receiptDate->translatedFormat('F Y'),
+                    'created_at' => $receiptDate,
+                ]);
+            }
+
+            // Выдачи на банкеты: расход признается их датой.
+            foreach ($bookings as $booking) {
+                $demand = $demandOf[$booking->id] ?? null;
+                if (! $demand) {
+                    continue;
+                }
+
+                $items = [];
+                foreach ($demand as $productId => $qty) {
+                    // Реальная выдача гуляет вокруг нормы: где-то досыпали,
+                    // где-то хватило меньше.
+                    $items[] = ['product_id' => $productId, 'quantity' => round($qty * mt_rand(92, 108) / 100, 3)];
+                }
+
+                $costs->issueToBanquet($booking, $warehouse->id, $items);
+
+                // Примерно каждый четвертый банкет возвращает остатки.
+                if (mt_rand(1, 100) <= 25) {
+                    $back = array_map(
+                        fn ($i) => ['product_id' => $i['product_id'], 'quantity' => round($i['quantity'] * 0.08, 3)],
+                        $items
+                    );
+                    $costs->returnFromBanquet($booking, $warehouse->id, $back);
+                }
+            }
+        }
+    }
+
+    /** Потребность банкета в продуктах; техкарты считаются один раз на версию меню. */
+    private function demandFor(\App\Services\BanquetCostService $costs, EventBooking $booking): array
+    {
+        static $perVersion = [];
+
+        $versionId = $booking->banquet_menu_version_id;
+        $perTable = max((int) ($booking->restaurant->seats_per_table ?? 12), 1);
+        $tables = (int) ceil((int) ($booking->seats ?? $booking->guests) / $perTable);
+        $hasPodium = (int) $booking->podium_seats > 0;
+
+        if (! isset($perVersion[$versionId])) {
+            // Эталон: один стол без подиума и один стол с подиумом - разница
+            // между ними дает вклад подиума.
+            $probe = clone $booking;
+            $probe->seats = $perTable;
+            $probe->podium_seats = 0;
+            $one = $costs->plannedDemand($probe);
+
+            $probe->podium_seats = 4;
+            $withPodium = $costs->plannedDemand($probe);
+
+            $podium = [];
+            foreach ($withPodium as $id => $qty) {
+                $podium[$id] = round($qty - ($one[$id] ?? 0), 4);
+            }
+            $perVersion[$versionId] = ['table' => $one, 'podium' => $podium];
+        }
+
+        $base = $perVersion[$versionId];
+        $demand = [];
+        foreach ($base['table'] as $id => $qty) {
+            $demand[$id] = round($qty * $tables + ($hasPodium ? ($base['podium'][$id] ?? 0) : 0), 3);
+        }
+
+        return array_filter($demand, fn ($q) => $q > 0);
     }
 }
