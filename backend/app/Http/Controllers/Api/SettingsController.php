@@ -34,9 +34,8 @@ class SettingsController extends Controller
             // Банкетные параметры — «настраиваемые» правила спеки живут здесь.
             'settings' => ['sometimes', 'array'],
             'settings.booking_gap_minutes' => ['nullable', 'integer', 'min:30', 'max:240'],       // §5.1: буфер между событиями, минимум 30
-            'settings.discount_approval_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],  // §5.10: скидка выше — только владелец
             'settings.expense_approval_threshold' => ['nullable', 'numeric', 'min:0'],            // §5.9: крупный расход — одобрение владельца
-            'settings.allocation_method' => ['nullable', 'in:per_banquet,revenue_share'],         // §5.9: метод аллокации фиксированных
+            'settings.allocation_method' => ['nullable', 'in:per_banquet,revenue_share'],         // §12: по умолчанию пропорционально выручке
             'settings.service_charge_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
             // Контроль задатков и предоплат (новое ТЗ): «за 2 недели до банкета
             // администратору в красном цвете показывается напоминание».

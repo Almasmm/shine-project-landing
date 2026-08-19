@@ -48,18 +48,10 @@ class PublicBookingController extends Controller
                 ]);
             }
 
-            $limit = $space->capacityFor($data['event_type'] ?? null);
-            if ($data['guests'] > $limit) {
-                throw ValidationException::withMessages([
-                    'guests' => "Вместимость зала «{$space->name}» — {$limit} гостей.",
-                ]);
-            }
-
-            // Зал должен подходить и снизу: 40 гостей не сажают в зал на 200 (§5.1).
-            if ($data['guests'] < $space->minimum_guests) {
-                throw ValidationException::withMessages([
-                    'guests' => "Зал «{$space->name}» рассчитан минимум на {$space->minimum_guests} гостей.",
-                ]);
+            // Зал должен подходить и сверху, и снизу, и по типу мероприятия:
+            // 40 гостей не сажают в зал на 200, а Ас не ставят в караоке (§3, §5.1).
+            if ($violation = $space->guestRuleViolation((int) $data['guests'], $data['event_type'] ?? null)) {
+                throw ValidationException::withMessages([$violation[0] => $violation[1]]);
             }
         } elseif ($data['guests'] > $restaurant->capacity) {
             throw ValidationException::withMessages([

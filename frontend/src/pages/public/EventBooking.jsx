@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, Loader2 } from 'lucide-react'
@@ -195,10 +195,26 @@ export default function EventBookingPage({ embedded = false }) {
     },
   })
 
+  /*
+   * §3 ТЗ: границы зала зависят от типа мероприятия — на поминки (Ас)
+   * столы ставятся плотнее, чем на банкет. Пустая вместимость означает,
+   * что зал такие мероприятия не проводит вовсе.
+   */
+  const spaceLimits = useCallback(
+    (space) => {
+      const memorial = form.event_type === 'AS'
+      const max = memorial ? space.capacity_memorial : space.capacity_banquet
+      const min = memorial ? space.min_guests_memorial : space.min_guests_banquet
+      return max ? { min: min || 0, max } : null
+    },
+    [form.event_type]
+  )
+
   const spaceCapacity = useMemo(() => {
     if (!form.event_space_id || !detail) return restaurant?.capacity ?? 500
-    return detail.event_spaces?.find((s) => s.id === form.event_space_id)?.capacity ?? restaurant?.capacity ?? 500
-  }, [form.event_space_id, detail, restaurant])
+    const space = detail.event_spaces?.find((s) => s.id === form.event_space_id)
+    return (space && spaceLimits(space)?.max) ?? restaurant?.capacity ?? 500
+  }, [form.event_space_id, detail, restaurant, spaceLimits])
 
   const canNext = [
     Boolean(form.restaurant_id),
@@ -409,16 +425,22 @@ export default function EventBookingPage({ embedded = false }) {
                         </button>
                         {detail.event_spaces.map((s) => {
                           const active = form.event_space_id === s.id
+                          const limits = spaceLimits(s)
                           return (
                             <button
                               key={s.id}
+                              disabled={!limits}
                               onClick={() => set({ event_space_id: s.id, start_time: '' })}
-                              className="flex w-full cursor-pointer items-baseline justify-between gap-3 border px-4 py-3 text-left transition-all"
+                              className="flex w-full items-baseline justify-between gap-3 border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-45 enabled:cursor-pointer"
                               style={{ borderColor: active ? GOLD : '#1a191722', borderWidth: active ? 2 : 1 }}
                             >
                               <span className="font-serif text-[16px]">{s.name}</span>
                               <span className="whitespace-nowrap text-[11px] uppercase tracking-[0.08em] text-[#1a1917]/50">
-                                {t('{min}–{max} гостей', { min: s.minimum_guests, max: s.capacity })}
+                                {!limits
+                                  ? t('не проводятся')
+                                  : limits.min
+                                    ? t('{min}–{max} гостей', { min: limits.min, max: limits.max })
+                                    : t('до {n} гостей', { n: limits.max })}
                               </span>
                             </button>
                           )

@@ -145,7 +145,7 @@ class PayrollController extends Controller
                 'type' => 'expense',
                 'amount' => $payroll->final_salary,
                 'date' => $data['payment_date'] ?? now()->toDateString(),
-                'payment_method' => 'bank_transfer',
+                'payment_method' => 'cash',
                 'counterparty_type' => Employee::class,
                 'counterparty_id' => $payroll->employee_id,
                 'counterparty_name' => $payroll->employee->name,

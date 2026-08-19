@@ -50,9 +50,12 @@ class PublicRestaurantController extends Controller
                 'name' => $s->name,
                 'description' => $s->description,
                 'capacity' => $s->capacity,
-                // §3 ТЗ: у зала разный потолок на поминки (Ас) и на банкет.
-                'capacity_memorial' => $s->capacity_memorial ?: $s->capacity,
-                'capacity_banquet' => $s->capacity_banquet ?: $s->capacity,
+                // §3 ТЗ: у зала разные границы на поминки (Ас) и на банкет.
+                // null = зал не работает под этот тип (караоке-зал под Ас).
+                'capacity_memorial' => $s->capacity_memorial,
+                'capacity_banquet' => $s->capacity_banquet,
+                'min_guests_memorial' => $s->min_guests_memorial,
+                'min_guests_banquet' => $s->min_guests_banquet,
                 'minimum_guests' => $s->minimum_guests,
                 'image' => $s->image,
             ]),

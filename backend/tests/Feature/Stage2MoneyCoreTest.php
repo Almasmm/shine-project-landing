@@ -274,13 +274,13 @@ class Stage2MoneyCoreTest extends TestCase
 
         $svc = app(\App\Services\BanquetCostService::class);
 
-        // Метод «поровну»: 1 000 000 / 2 = 500 000 на банкет.
-        $this->assertEqualsWithDelta(500000.0, $svc->allocatedFixed($b1->fresh()), 0.01);
-
-        // Метод «по выручке»: 360/480 и 120/480 от миллиона.
-        $this->company->update(['settings' => [...($this->company->settings ?? []), 'allocation_method' => 'revenue_share']]);
+        // §12 ТЗ: по умолчанию — пропорционально выручке, 360/480 и 120/480.
         $this->assertEqualsWithDelta(750000.0, $svc->allocatedFixed($b1->fresh()), 1.0);
         $this->assertEqualsWithDelta(250000.0, $svc->allocatedFixed($b2->fresh()), 1.0);
+
+        // Деление поровну остается доступным настройкой: 1 000 000 / 2.
+        $this->company->update(['settings' => [...($this->company->settings ?? []), 'allocation_method' => 'per_banquet']]);
+        $this->assertEqualsWithDelta(500000.0, $svc->allocatedFixed($b1->fresh()), 0.01);
     }
 
     /* ------------------------------------------------- Отчет банкета -------- */

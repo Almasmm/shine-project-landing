@@ -118,15 +118,11 @@ class EventCrmController extends Controller
             }
 
             $guests = (int) ($data['guests'] ?? $event->guests);
-            // §3, §4 ТЗ: у зала свой потолок на поминки (Ас) и свой на банкет.
+            // §3, §4 ТЗ: у зала свои границы на поминки (Ас) и на банкет,
+            // а часть залов один из типов не принимает вовсе.
             $eventType = $data['event_type'] ?? $event->event_type;
-            $limit = $space->capacityFor($eventType);
-            if ($guests > $limit) {
-                $what = $eventType === 'AS' ? 'на поминки (Ас)' : 'на банкет';
-                throw ValidationException::withMessages(['guests' => "Вместимость зала «{$space->name}» {$what} — {$limit} гостей."]);
-            }
-            if ($guests < $space->minimum_guests) {
-                throw ValidationException::withMessages(['guests' => "Зал «{$space->name}» рассчитан минимум на {$space->minimum_guests} гостей."]);
+            if ($violation = $space->guestRuleViolation($guests, $eventType)) {
+                throw ValidationException::withMessages([$violation[0] => $violation[1]]);
             }
         }
 
@@ -292,19 +288,10 @@ class EventCrmController extends Controller
             throw ValidationException::withMessages(['discount_reason' => 'У скидки должна быть причина.']);
         }
 
-        // Порог одобрения: скидка выше N% требует владельца.
-        $threshold = (float) (\App\Models\Company::find($event->company_id)?->settings['discount_approval_percent'] ?? 10);
-        // Базу считаем по данным ЭТОГО запроса (места/цена могли меняться им же).
-        $probe = (clone $event)->fill(collect($data)->except(['related_booking_id', 'status'])->all());
-        $base = $probe->baseAmount();
-        $effectivePercent = $percent > 0 ? $percent : ($base > 0 ? $amount / $base * 100 : 0);
-
-        if ($effectivePercent > $threshold && ! $request->user()->can('approve-reports')) {
-            throw ValidationException::withMessages([
-                'discount_amount' => "Скидка выше {$threshold}% требует одобрения владельца.",
-            ]);
-        }
-
+        // Порога скидки нет (ответ на Н26): администратор согласовывает размер
+        // с владельцем устно, а прибыльность считает калькулятор мероприятия.
+        // Автор и причина скидки фиксируются всегда — §13.4 это требует,
+        // иначе владелец не увидит, куда уходит маржа.
         $data['discount_by'] = $request->user()->id;
     }
 

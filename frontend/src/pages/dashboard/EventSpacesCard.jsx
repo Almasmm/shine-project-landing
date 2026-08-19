@@ -11,13 +11,14 @@ import {
 import { tr } from '@/lib/i18n'
 
 /*
- * Залы ресторана (§3 ТЗ). Ключевая правка нового ТЗ: у зала два потолка —
- * «максимальное кол-во гостей на поминковидные мероприятия» и
- * «максимальное кол-во гостей на банкетновидные». На поминках стол ставится
- * плотнее, подиума и танцпола нет, поэтому в тот же зал помещается больше.
+ * Залы ресторана (§3 ТЗ). У зала не одна вместимость, а своя под поминки
+ * (Ас) и своя под банкет: на поминках стол ставится плотнее, подиума и
+ * танцпола нет, поэтому в тот же зал помещается больше. У части залов
+ * есть и нижняя граница, тоже своя для каждого типа — у Qurmet Большого
+ * банкет от 84 гостей, а у Ас нижней границы нет.
  *
- * Минимум гостей нужен, чтобы не сажать компанию из сорока человек
- * в зал на двести.
+ * Пустой максимум означает, что зал такие мероприятия не проводит вовсе:
+ * караоке-зал Absent закрыт под Ас именно так, а не вместимостью в ноль.
  */
 
 const EMPTY = {
@@ -26,9 +27,16 @@ const EMPTY = {
   capacity: '',
   capacity_memorial: '',
   capacity_banquet: '',
-  minimum_guests: '',
+  min_guests_memorial: '',
+  min_guests_banquet: '',
   tables_count: '',
   is_active: true,
+}
+
+/** «36–60», «до 360» или «—», если зал такие мероприятия не проводит. */
+function limits(min, max) {
+  if (!max) return '—'
+  return min ? `${min}–${max}` : `до ${max}`
 }
 
 export default function EventSpacesCard({ restaurantId }) {
@@ -61,7 +69,7 @@ export default function EventSpacesCard({ restaurantId }) {
     <Card>
       <CardHeader
         title="Залы"
-        subtitle="У зала два потолка: на поминки (Ас) и на банкет. Календарь и брони проверяют тот, который соответствует типу события."
+        subtitle="У зала свои границы на поминки (Ас) и на банкет. Календарь и брони проверяют те, что соответствуют типу события; прочерк означает, что зал такие мероприятия не проводит."
         action={
           canManage && (
             <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
@@ -82,9 +90,8 @@ export default function EventSpacesCard({ restaurantId }) {
           <thead>
             <tr>
               <Th>{tr('Зал')}</Th>
-              <Th className="text-right">{tr('Банкет, макс.')}</Th>
-              <Th className="text-right">{tr('Ас (поминки), макс.')}</Th>
-              <Th className="text-right">{tr('Минимум гостей')}</Th>
+              <Th className="text-right">{tr('Банкет, гостей')}</Th>
+              <Th className="text-right">{tr('Ас (поминки), гостей')}</Th>
               <Th className="text-right">{tr('Столов')}</Th>
               <Th>{tr('Статус')}</Th>
               {canManage && <Th className="text-right" />}
@@ -99,9 +106,8 @@ export default function EventSpacesCard({ restaurantId }) {
                     <p className="mt-0.5 max-w-md text-[12px] leading-snug text-stone">{space.description}</p>
                   )}
                 </Td>
-                <Td className="text-right tabular-nums">{space.capacity_banquet ?? space.capacity}</Td>
-                <Td className="text-right tabular-nums">{space.capacity_memorial ?? space.capacity}</Td>
-                <Td className="text-right tabular-nums">{space.minimum_guests || '—'}</Td>
+                <Td className="text-right tabular-nums">{limits(space.min_guests_banquet, space.capacity_banquet)}</Td>
+                <Td className="text-right tabular-nums">{limits(space.min_guests_memorial, space.capacity_memorial)}</Td>
                 <Td className="text-right tabular-nums">{space.tables_count || '—'}</Td>
                 <Td>
                   <Badge tone={space.is_active ? 'green' : 'neutral'}>
@@ -143,7 +149,8 @@ function SpaceDialog({ space, onClose, onSave, saving }) {
           ...space,
           capacity_memorial: space.capacity_memorial ?? '',
           capacity_banquet: space.capacity_banquet ?? '',
-          minimum_guests: space.minimum_guests ?? '',
+          min_guests_memorial: space.min_guests_memorial ?? '',
+          min_guests_banquet: space.min_guests_banquet ?? '',
           tables_count: space.tables_count ?? '',
           description: space.description ?? '',
         }
@@ -152,17 +159,27 @@ function SpaceDialog({ space, onClose, onSave, saving }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
   const submit = () => {
-    const banquet = Number(form.capacity_banquet) || 0
-    const memorial = Number(form.capacity_memorial) || 0
+    // Пустой максимум = зал такие мероприятия не проводит. Шлем именно null,
+    // а не ноль и не пропуск ключа: на бэкенде null и означает «закрыт».
+    const banquet = Number(form.capacity_banquet) || null
+    const memorial = Number(form.capacity_memorial) || null
+    const minBanquet = banquet ? Number(form.min_guests_banquet) || null : null
+    const minMemorial = memorial ? Number(form.min_guests_memorial) || null : null
+
+    // Общий минимум — нижняя граница среди типов, которые зал принимает.
+    const applicable = [banquet ? minBanquet ?? 0 : null, memorial ? minMemorial ?? 0 : null]
+      .filter((v) => v !== null)
 
     const payload = {
       name: form.name,
       description: form.description || null,
-      // Общая вместимость — максимум из двух потолков: это физический предел зала.
-      capacity: Math.max(Number(form.capacity) || 0, banquet, memorial),
-      capacity_banquet: banquet || undefined,
-      capacity_memorial: memorial || undefined,
-      minimum_guests: Number(form.minimum_guests) || undefined,
+      // Общая вместимость — максимум из двух потолков: физический предел зала.
+      capacity: Math.max(Number(form.capacity) || 0, banquet || 0, memorial || 0),
+      capacity_banquet: banquet,
+      capacity_memorial: memorial,
+      min_guests_banquet: minBanquet,
+      min_guests_memorial: minMemorial,
+      minimum_guests: applicable.length ? Math.min(...applicable) : 0,
       tables_count: Number(form.tables_count) || undefined,
       is_active: form.is_active,
     }
@@ -170,7 +187,7 @@ function SpaceDialog({ space, onClose, onSave, saving }) {
   }
 
   return (
-    <Dialog open onOpenChange={onClose} title={isNew ? 'Новый зал' : space.name} description="Параметры зала и его потолки по типам мероприятий">
+    <Dialog open onOpenChange={onClose} title={isNew ? 'Новый зал' : space.name} description="Границы зала по типам мероприятий: сколько гостей он принимает на банкет и на Ас">
       <div className="space-y-4">
         <Field label="Название" required>
           <Input value={form.name} onChange={set('name')} placeholder="Большой зал" />
@@ -179,17 +196,22 @@ function SpaceDialog({ space, onClose, onSave, saving }) {
           <Textarea rows={2} value={form.description} onChange={set('description')} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Максимум на банкет" hint="Свадьба, той, юбилей, кудалык — с подиумом и танцполом">
-            <Input type="number" min="1" value={form.capacity_banquet} onChange={set('capacity_banquet')} />
+          <Field label="Банкет: максимум гостей" hint="Свадьба, той, юбилей, кудалык — с подиумом и танцполом. Пусто — зал банкеты не проводит">
+            <Input type="number" min="1" value={form.capacity_banquet} onChange={set('capacity_banquet')} placeholder="не проводятся" />
           </Field>
-          <Field label="Максимум на Ас (поминки)" hint="Столы ставятся плотнее — обычно больше банкетного">
-            <Input type="number" min="1" value={form.capacity_memorial} onChange={set('capacity_memorial')} />
+          <Field label="Банкет: минимум гостей" hint="Пусто — нижней границы нет">
+            <Input type="number" min="1" value={form.min_guests_banquet} onChange={set('min_guests_banquet')}
+              placeholder="без ограничения" disabled={!form.capacity_banquet} />
+          </Field>
+          <Field label="Ас (поминки): максимум гостей" hint="Столы ставятся плотнее — обычно больше банкетного. Пусто — зал поминки не проводит">
+            <Input type="number" min="1" value={form.capacity_memorial} onChange={set('capacity_memorial')} placeholder="не проводятся" />
+          </Field>
+          <Field label="Ас (поминки): минимум гостей" hint="Пусто — нижней границы нет">
+            <Input type="number" min="1" value={form.min_guests_memorial} onChange={set('min_guests_memorial')}
+              placeholder="без ограничения" disabled={!form.capacity_memorial} />
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Минимум гостей" hint="Чтобы не сажать маленькую компанию в большой зал">
-            <Input type="number" min="1" value={form.minimum_guests} onChange={set('minimum_guests')} />
-          </Field>
           <Field label="Столов в зале" hint="Столько же официантов нужно на банкет">
             <Input type="number" min="1" value={form.tables_count} onChange={set('tables_count')} />
           </Field>

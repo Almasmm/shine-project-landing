@@ -10,6 +10,7 @@ use App\Models\TransactionCategory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class TransactionController extends Controller
 {
@@ -85,7 +86,7 @@ class TransactionController extends Controller
     {
         Gate::authorize('manage-finance');
         abort_unless($transaction->company_id === $request->user()->company_id, 404);
-        $data = $this->validatePayload($request);
+        $data = $this->validatePayload($request, $transaction);
         $this->assertRestaurantAccess($request, $data['restaurant_id'] ?? null);
 
         $old = $transaction->only(['type', 'amount', 'date', 'description', 'category_id']);
@@ -114,8 +115,15 @@ class TransactionController extends Controller
         return response()->json(['data' => $categories]);
     }
 
-    private function validatePayload(Request $request): array
+    /**
+     * Оплата в сети строго наличная (ответ раздела 17 ТЗ). Прежние способы
+     * остаются в схеме и допускаются при правке уже заведенной операции —
+     * иначе исторические записи стало бы нельзя редактировать.
+     */
+    private function validatePayload(Request $request, ?Transaction $current = null): array
     {
+        $methods = array_values(array_unique(array_filter(['cash', $current?->payment_method])));
+
         return $request->validate([
             'restaurant_id' => ['nullable', 'integer', 'exists:restaurants,id'],
             'account_id' => ['required', 'integer', 'exists:accounts,id'],
@@ -123,7 +131,7 @@ class TransactionController extends Controller
             'type' => ['required', 'in:income,expense'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
             'date' => ['required', 'date'],
-            'payment_method' => ['nullable', 'in:cash,card,bank_transfer,online'],
+            'payment_method' => ['nullable', Rule::in($methods)],
             'counterparty_name' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
             'paid_date' => ['nullable', 'date'],

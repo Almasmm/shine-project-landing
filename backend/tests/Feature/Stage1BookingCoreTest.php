@@ -162,7 +162,7 @@ class Stage1BookingCoreTest extends TestCase
         $booking = $this->makeBooking(); // AGREED, депозита нет
 
         $this->postJson("/api/events/{$booking->id}/payments", [
-            'type' => 'purchasing', 'amount' => 200000, 'method' => 'card',
+            'type' => 'purchasing', 'amount' => 200000, 'method' => 'cash',
             'account_id' => $this->account->id, 'date' => now()->toDateString(),
         ])->assertStatus(422)->assertJsonValidationErrors(['type']);
     }
@@ -209,19 +209,31 @@ class Stage1BookingCoreTest extends TestCase
         $this->assertEqualsWithDelta(570000.0, $data['invoice_total'], 0.01);
     }
 
-    public function test_discount_above_threshold_requires_owner(): void
+    /**
+     * Порога скидки нет (ответ на Н26): размер администратор согласовывает
+     * с владельцем устно. Но §13.4 требует, чтобы скидка оставалась
+     * отдельной строкой счета с причиной и автором — иначе владелец
+     * не увидит, куда уходит маржа.
+     */
+    public function test_discount_needs_no_approval_but_keeps_reason_and_author(): void
     {
         $booking = $this->makeBooking(['price_per_seat' => 15000]);
 
         Sanctum::actingAs($this->manager);
-        $this->putJson("/api/events/{$booking->id}", [
-            'discount_percent' => 15, 'discount_reason' => 'Хочет скидку',
-        ])->assertStatus(422)->assertJsonValidationErrors(['discount_amount']);
 
-        Sanctum::actingAs($this->owner);
+        // Скидка без причины не проходит независимо от размера.
+        $this->putJson("/api/events/{$booking->id}", ['discount_percent' => 5])
+            ->assertStatus(422)->assertJsonValidationErrors(['discount_reason']);
+
+        // Крупная скидка от администратора больше не блокируется.
         $this->putJson("/api/events/{$booking->id}", [
-            'discount_percent' => 15, 'discount_reason' => 'Согласовано с владельцем',
+            'discount_percent' => 25, 'discount_reason' => 'Согласовано с владельцем по телефону',
         ])->assertOk();
+
+        $booking->refresh();
+        $this->assertEquals(25.0, (float) $booking->discount_percent);
+        $this->assertSame('Согласовано с владельцем по телефону', $booking->discount_reason);
+        $this->assertSame($this->manager->id, $booking->discount_by);
     }
 
     public function test_seats_cannot_decrease_after_purchasing_payment(): void

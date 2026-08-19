@@ -1889,11 +1889,9 @@ function EventFinance({ event }) {
             <Field label="Сумма, ₸">
               <Input type="number" min="0" value={payForm.amount} onChange={(e) => setPayForm((v) => ({ ...v, amount: e.target.value }))} />
             </Field>
+            {/* Оплата строго наличными (раздел 17 ТЗ) — выбора нет */}
             <Field label="Метод">
-              <Select value={payForm.method} onChange={(e) => setPayForm((v) => ({ ...v, method: e.target.value }))}>
-                <option value="cash">{tr('Наличные')}</option>
-                <option value="card">{tr('Терминал')}</option>
-              </Select>
+              <Input value={tr('Наличные')} readOnly disabled />
             </Field>
             <Field label="Счет">
               <Select value={payForm.account_id} onChange={(e) => setPayForm((v) => ({ ...v, account_id: e.target.value }))}>

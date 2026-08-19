@@ -67,6 +67,12 @@ trait SetsUpCompany
             'restaurant_id' => $this->restaurant->id,
             'name' => 'Main Hall',
             'capacity' => 50,
+            // §3 ТЗ: границы зала задаются по типу мероприятия.
+            // NULL во вместимости означал бы «зал под этот тип закрыт».
+            'capacity_memorial' => 50,
+            'capacity_banquet' => 50,
+            'min_guests_memorial' => 5,
+            'min_guests_banquet' => 5,
             'minimum_guests' => 5,
             'is_active' => true,
         ]);

@@ -110,7 +110,7 @@ class DebtController extends Controller
                 'type' => $isPayable ? 'expense' : 'income',
                 'amount' => $data['amount'],
                 'date' => $data['date'] ?? now()->toDateString(),
-                'payment_method' => 'bank_transfer',
+                'payment_method' => 'cash',
                 'counterparty_name' => $debt->counterparty_name,
                 'description' => ($isPayable ? 'Оплата задолженности: ' : 'Поступление по задолженности: ').$debt->counterparty_name,
                 'reference_type' => Debt::class,

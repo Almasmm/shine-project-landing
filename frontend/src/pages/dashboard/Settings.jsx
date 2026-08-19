@@ -107,7 +107,7 @@ function CompanyTab({ canManage }) {
         <div className="border-t border-espresso/8 pt-4">
           <p className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-walnut">{tr('Банкетные параметры')}</p>
           <p className="mb-4 text-[12px] text-mist">
-            Правила, на которые опирается календарь, скидки и отчеты. Изменения попадают в аудит-лог.
+            Правила, на которые опирается календарь и отчеты. Изменения попадают в аудит-лог.
           </p>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Перерыв между событиями зала, мин" error={errors['settings.booking_gap_minutes']?.[0]}
@@ -115,12 +115,6 @@ function CompanyTab({ canManage }) {
               <Input type="number" min="30" max="240" step="30" disabled={!canManage}
                 value={f.settings?.booking_gap_minutes ?? 60}
                 onChange={(e) => setForm({ ...f, settings: { ...f.settings, booking_gap_minutes: Number(e.target.value) || 60 } })} />
-            </Field>
-            <Field label="Порог скидки, %" error={errors['settings.discount_approval_percent']?.[0]}
-              hint="Скидка выше порога — только владелец.">
-              <Input type="number" min="0" max="100" disabled={!canManage}
-                value={f.settings?.discount_approval_percent ?? 10}
-                onChange={(e) => setForm({ ...f, settings: { ...f.settings, discount_approval_percent: Number(e.target.value) || 0 } })} />
             </Field>
             <Field label="Порог одобрения расхода, ₸" error={errors['settings.expense_approval_threshold']?.[0]}
               hint="Расход администратора выше — через одобрение владельца.">
@@ -131,10 +125,10 @@ function CompanyTab({ canManage }) {
             <Field label="Аллокация фиксированных затрат" error={errors['settings.allocation_method']?.[0]}
               hint="Как делить аренду/ФОТ/коммуналку между банкетами месяца.">
               <Select disabled={!canManage}
-                value={f.settings?.allocation_method || 'per_banquet'}
+                value={f.settings?.allocation_method || 'revenue_share'}
                 onChange={(e) => setForm({ ...f, settings: { ...f.settings, allocation_method: e.target.value } })}>
-                <option value="per_banquet">{tr('Поровну между банкетами')}</option>
                 <option value="revenue_share">{tr('Пропорционально выручке')}</option>
+                <option value="per_banquet">{tr('Поровну между банкетами')}</option>
               </Select>
             </Field>
           </div>

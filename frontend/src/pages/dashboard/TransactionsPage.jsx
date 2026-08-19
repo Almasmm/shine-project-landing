@@ -14,6 +14,8 @@ import {
 import ExportButton from '@/components/ExportButton'
 import { formatDate } from '@/lib/format'
 
+// Оплата в сети строго наличная (раздел 17 ТЗ). Прежние способы остаются
+// в словаре, чтобы старые операции не показывались пустой строкой.
 const PAYMENT_METHODS = { cash: 'Наличные', card: 'Карта', bank_transfer: 'Банковский перевод', online: 'Онлайн' }
 
 const TX_STATUS = {
@@ -269,7 +271,7 @@ function TransactionModal({ type, modal, onClose, categories, accounts, restaura
     category_id: tx?.category?.id || tx?.category_id || '',
     account_id: tx?.account?.id || tx?.account_id || accounts[0]?.id || '',
     restaurant_id: tx?.restaurant?.id || tx?.restaurant_id || '',
-    payment_method: tx?.payment_method || 'bank_transfer',
+    payment_method: tx?.payment_method || 'cash',
     counterparty_name: tx?.counterparty_name || '',
     description: tx?.description || '',
   })
@@ -336,9 +338,7 @@ function TransactionModal({ type, modal, onClose, categories, accounts, restaura
             </Select>
           </Field>
           <Field label="Способ оплаты">
-            <Select value={form.payment_method} onChange={(e) => set({ payment_method: e.target.value })}>
-              {Object.entries(PAYMENT_METHODS).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
-            </Select>
+            <Input value={tr(PAYMENT_METHODS[form.payment_method] || PAYMENT_METHODS.cash)} readOnly disabled />
           </Field>
         </div>
         <Field label="Контрагент" error={errors.counterparty_name?.[0]}>

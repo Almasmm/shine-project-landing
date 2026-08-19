@@ -22,8 +22,8 @@ class EventPaymentController extends Controller
 
     /**
      * Три фазы оплаты (§5.3): депозит (держит дату) → закупочный (~половина
-     * остатка) → финальный (на событии). Метод — наличные или терминал,
-     * деньги проходят реальной транзакцией по счету.
+     * остатка) → финальный (на событии). Оплата строго наличными
+     * (ответ раздела 17 ТЗ), деньги проходят реальной транзакцией по счету.
      *
      * Депозит невозвратный (ст. 338 ГК РК): возврат может провести только
      * владелец, с причиной, и это фиксируется в аудит-логе.
@@ -37,7 +37,7 @@ class EventPaymentController extends Controller
         $data = $request->validate([
             'type' => ['required', 'in:deposit,purchasing,final,refund'],
             'amount' => ['required', 'numeric', 'min:0.01'],
-            'method' => ['required', 'in:cash,card'],
+            'method' => ['required', 'in:cash'],
             'account_id' => ['required', 'integer', 'exists:accounts,id'],
             'date' => ['required', 'date'],
             'reason' => ['required_if:type,refund', 'nullable', 'string', 'max:300'],

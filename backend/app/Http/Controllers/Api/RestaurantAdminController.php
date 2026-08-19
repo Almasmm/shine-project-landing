@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class RestaurantAdminController extends Controller
 {
@@ -117,18 +118,16 @@ class RestaurantAdminController extends Controller
         Gate::authorize('manage-restaurants');
         $restaurant = Restaurant::where('company_id', $request->user()->company_id)->findOrFail($restaurantId);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'capacity' => ['required', 'integer', 'min:1'],
-            // §3 ТЗ: раздельные потолки — поминки (Ас) и банкет.
-            'capacity_memorial' => ['nullable', 'integer', 'min:1'],
-            'capacity_banquet' => ['nullable', 'integer', 'min:1'],
-            'minimum_guests' => ['nullable', 'integer', 'min:1'],
-            'tables_count' => ['nullable', 'integer', 'min:1'],
-            'image' => ['nullable', 'string', 'max:500'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $data = $this->validateEventSpace($request);
+
+        // Ключ не прислали вовсе — зал работает под оба типа по общей
+        // вместимости. Прислали null — зал под этот тип закрыт.
+        foreach (['capacity_memorial', 'capacity_banquet'] as $field) {
+            if (! $request->exists($field)) {
+                $data[$field] = $data['capacity'];
+            }
+        }
+        $this->assertSpaceLimitsAreSane($data);
 
         $space = $restaurant->eventSpaces()->create($data);
 
@@ -141,22 +140,61 @@ class RestaurantAdminController extends Controller
         $restaurant = Restaurant::where('company_id', $request->user()->company_id)->findOrFail($restaurantId);
         $space = $restaurant->eventSpaces()->findOrFail($spaceId);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'capacity' => ['required', 'integer', 'min:1'],
-            // §3 ТЗ: раздельные потолки — поминки (Ас) и банкет.
-            'capacity_memorial' => ['nullable', 'integer', 'min:1'],
-            'capacity_banquet' => ['nullable', 'integer', 'min:1'],
-            'minimum_guests' => ['nullable', 'integer', 'min:1'],
-            'tables_count' => ['nullable', 'integer', 'min:1'],
-            'image' => ['nullable', 'string', 'max:500'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $data = $this->validateEventSpace($request);
+        $this->assertSpaceLimitsAreSane($data + $space->only([
+            'capacity_memorial', 'capacity_banquet', 'min_guests_memorial', 'min_guests_banquet',
+        ]));
 
         $space->update($data);
 
         return response()->json(['data' => $space]);
+    }
+
+    /**
+     * §3 ТЗ: у зала свои границы под Ас и под банкет, и обе редактируются
+     * из панели. Вместимость null означает «зал не работает под этот тип»,
+     * минимум null — «нижней границы нет».
+     */
+    private function validateEventSpace(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'capacity' => ['required', 'integer', 'min:1'],
+            'capacity_memorial' => ['nullable', 'integer', 'min:1'],
+            'capacity_banquet' => ['nullable', 'integer', 'min:1'],
+            'min_guests_memorial' => ['nullable', 'integer', 'min:1'],
+            'min_guests_banquet' => ['nullable', 'integer', 'min:1'],
+            'minimum_guests' => ['nullable', 'integer', 'min:0'],
+            'tables_count' => ['nullable', 'integer', 'min:1'],
+            'image' => ['nullable', 'string', 'max:500'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+    }
+
+    /** Зал, закрытый под оба типа сразу, — это не зал; и минимум не выше потолка. */
+    private function assertSpaceLimitsAreSane(array $data): void
+    {
+        $memorial = $data['capacity_memorial'] ?? null;
+        $banquet = $data['capacity_banquet'] ?? null;
+
+        if ($memorial === null && $banquet === null) {
+            throw ValidationException::withMessages([
+                'capacity_banquet' => 'Укажите вместимость хотя бы под один тип мероприятия — под Ас или под банкет.',
+            ]);
+        }
+
+        foreach ([
+            ['min_guests_memorial', $memorial, 'на поминки (Ас)'],
+            ['min_guests_banquet', $banquet, 'на банкет'],
+        ] as [$field, $capacity, $what]) {
+            $min = $data[$field] ?? null;
+            if ($min !== null && $capacity !== null && (int) $min > (int) $capacity) {
+                throw ValidationException::withMessages([
+                    $field => "Минимум {$what} не может быть больше вместимости {$what} ({$capacity}).",
+                ]);
+            }
+        }
     }
 
     private function validatePayload(Request $request): array

@@ -328,7 +328,9 @@ class BanquetCostService
     public function allocatedFixed(EventBooking $booking): float
     {
         $company = Company::find($booking->company_id);
-        $method = $company?->settings['allocation_method'] ?? 'per_banquet';
+        // §12 ТЗ: «пропорционально выручке каждого банкета». Деление поровну
+        // остается доступным в настройках компании.
+        $method = $company?->settings['allocation_method'] ?? 'revenue_share';
         $fixedSlugs = $company?->settings['fixed_cost_slugs'] ?? ['rent', 'payroll', 'utilities'];
 
         $monthStart = $booking->date->copy()->startOfMonth();
