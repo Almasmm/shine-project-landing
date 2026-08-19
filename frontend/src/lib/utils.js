@@ -105,3 +105,31 @@ export const POSITIONS = {
 }
 
 export const UNITS = { kg: 'кг', g: 'г', l: 'л', ml: 'мл', pcs: 'шт' }
+
+/*
+ * Границы зала по типам мероприятий (§3 ТЗ).
+ *
+ * Показываем оба значения сразу, не дожидаясь выбора типа: иначе клиент,
+ * планирующий Ас, увидит караоке-зал Absent как подходящий вариант, а зал
+ * под Ас закрыт. Пустая вместимость = «не проводятся», а не ноль.
+ *
+ * @returns {{key: string, label: string, text: string, closed: boolean}[]}
+ */
+export function hallLimits(space) {
+  const row = (key, label, max, min) => ({
+    key,
+    label,
+    closed: !max,
+    text: !max ? 'не проводятся' : min ? `${min}–${max}` : `до ${max}`,
+  })
+
+  return [
+    row('banquet', 'Банкет', space?.capacity_banquet, space?.min_guests_banquet),
+    row('memorial', 'Ас', space?.capacity_memorial, space?.min_guests_memorial),
+  ]
+}
+
+/** «Банкет до 40 · Ас не проводятся» — одной строкой. */
+export function hallLimitsLabel(space) {
+  return hallLimits(space).map((l) => `${l.label} ${l.text}`).join(' · ')
+}

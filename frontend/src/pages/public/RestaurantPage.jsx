@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronDown, Users, MapPin, Phone } from 'lucide-react'
 import { api } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, hallLimitsLabel } from '@/lib/utils'
 import { money } from '@/lib/format'
 import { useI18n, LangSwitch } from '@/lib/i18n'
 import { Skeleton, ErrorState } from '@/components/ui'
@@ -278,7 +278,7 @@ export default function RestaurantPage() {
                         <h3 className="font-serif text-[24px] font-medium">{space.name}</h3>
                         <p className="flex items-center gap-1.5 whitespace-nowrap text-[12px] uppercase tracking-[0.1em] text-[#1a1917]/50">
                           <Users className="h-3.5 w-3.5" style={{ color: GOLD }} />
-                          {t('{min}–{max} гостей', { min: space.minimum_guests, max: space.capacity })}
+                          {hallLimitsLabel(space)}
                         </p>
                       </div>
                       {space.description && (

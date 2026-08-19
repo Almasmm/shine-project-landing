@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Menu as MenuIcon, X, ChevronDown, MapPin, Clock, Users, Quote } from 'lucide-react'
 import { api } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, hallLimitsLabel } from '@/lib/utils'
 import { money } from '@/lib/format'
 import { useI18n, LangSwitch } from '@/lib/i18n'
 import BookingWidget from './EventBooking'
@@ -402,7 +402,7 @@ export default function Landing() {
                         <p className="font-serif text-[17px] leading-snug">{space.name}</p>
                         <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] uppercase tracking-[0.1em] text-[#1a1917]/50">
                           <Users className="h-3.5 w-3.5" style={{ color: GOLD }} />
-                          {t('{min}–{max} гостей', { min: space.minimum_guests, max: space.capacity })}
+                          {hallLimitsLabel(space)}
                         </p>
                       </Link>
                     ))}

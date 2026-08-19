@@ -18,14 +18,7 @@ class PublicRestaurantController extends Controller
             ->get()
             ->map(fn (Restaurant $r) => [
                 ...$this->cardPayload($r),
-                'event_spaces' => $r->eventSpaces->map(fn ($s) => [
-                    'id' => $s->id,
-                    'name' => $s->name,
-                    'description' => $s->description,
-                    'capacity' => $s->capacity,
-                    'minimum_guests' => $s->minimum_guests,
-                    'image' => $s->image,
-                ]),
+                'event_spaces' => $r->eventSpaces->map(fn ($s) => $this->spacePayload($s)),
             ]);
 
         return response()->json(['data' => $restaurants]);
@@ -45,20 +38,7 @@ class PublicRestaurantController extends Controller
             'chef_name' => $restaurant->chef_name,
             'chef_story' => $restaurant->chef_story,
             'email' => $restaurant->email,
-            'event_spaces' => $restaurant->eventSpaces->map(fn ($s) => [
-                'id' => $s->id,
-                'name' => $s->name,
-                'description' => $s->description,
-                'capacity' => $s->capacity,
-                // §3 ТЗ: у зала разные границы на поминки (Ас) и на банкет.
-                // null = зал не работает под этот тип (караоке-зал под Ас).
-                'capacity_memorial' => $s->capacity_memorial,
-                'capacity_banquet' => $s->capacity_banquet,
-                'min_guests_memorial' => $s->min_guests_memorial,
-                'min_guests_banquet' => $s->min_guests_banquet,
-                'minimum_guests' => $s->minimum_guests,
-                'image' => $s->image,
-            ]),
+            'event_spaces' => $restaurant->eventSpaces->map(fn ($s) => $this->spacePayload($s)),
             // Банкетные пакеты (§6.1): цена за место и состав дастархана
             // по категориям; отмечено, что приносит клиент.
             'banquet_menus' => \App\Models\BanquetMenu::with(['currentVersion.items.menuItem.category:id,name,sort_order'])
@@ -114,6 +94,31 @@ class PublicRestaurantController extends Controller
                 $data['event_space_id'] ?? null,
             ),
         ]);
+    }
+
+    /**
+     * Зал в публичной выдаче. §3 ТЗ: у зала свои границы на поминки (Ас)
+     * и на банкет; null во вместимости означает, что зал такие мероприятия
+     * не проводит вовсе, и клиент должен видеть это до выбора типа —
+     * иначе караоке-зал Absent выглядит подходящим под Ас, а он закрыт.
+     *
+     * Список и карточка ресторана отдают один и тот же набор полей: две
+     * копии этого маппинга уже расходились.
+     */
+    private function spacePayload(\App\Models\EventSpace $s): array
+    {
+        return [
+            'id' => $s->id,
+            'name' => $s->name,
+            'description' => $s->description,
+            'capacity' => $s->capacity,
+            'capacity_memorial' => $s->capacity_memorial,
+            'capacity_banquet' => $s->capacity_banquet,
+            'min_guests_memorial' => $s->min_guests_memorial,
+            'min_guests_banquet' => $s->min_guests_banquet,
+            'minimum_guests' => $s->minimum_guests,
+            'image' => $s->image,
+        ];
     }
 
     private function cardPayload(Restaurant $r): array
