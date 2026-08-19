@@ -165,6 +165,7 @@ class WaiterController extends Controller
             'note' => $data['note'] ?? null,
         ]);
         $shift->update(['payment' => $shift->computePayment()]);
+        $this->syncAccrual($event, $request);
 
         return response()->json(['data' => $shift->load('waiter:id,name,phone,status')], 201);
     }
@@ -199,6 +200,8 @@ class WaiterController extends Controller
             ]);
         }
 
+        $this->syncAccrual($shift->booking, $request);
+
         return response()->json(['data' => $shift->fresh('waiter:id,name,phone,status')]);
     }
 
@@ -212,9 +215,26 @@ class WaiterController extends Controller
             throw ValidationException::withMessages(['shift' => 'Смена уже выплачена — удаление невозможно.']);
         }
 
+        $booking = $shift->booking;
         $shift->delete();
+        $this->syncAccrual($booking, $request);
 
         return response()->json(['message' => 'Назначение снято.']);
+    }
+
+    /**
+     * Смены правятся после банкета: кто-то не вышел, кому-то начислили
+     * бонус. Начисление пересчитывается разницей, поэтому расход банкета
+     * не отстаёт от факта и не удваивается.
+     */
+    private function syncAccrual(?\App\Models\EventBooking $event, Request $request): void
+    {
+        if (! $event) {
+            return;
+        }
+
+        app(\App\Services\BanquetCostService::class)
+            ->recogniseStaffAccrual($event->fresh(), $request->user()?->id);
     }
 
     /* ------------------------------------------- Ведомость выплат за месяц -- */
@@ -291,7 +311,10 @@ class WaiterController extends Controller
                 ['name' => 'Официанты (банкетные)', 'cash_flow_section' => 'operating', 'is_system' => true]
             );
 
+            // Выплата — движение денег. Расход уже признан начислением на
+            // дату банкета, признавать его второй раз нельзя.
             $tx = \App\Models\Transaction::create([
+                ...\App\Support\LedgerEvent::flags(\App\Support\LedgerEvent::STAFF_PAYOUT),
                 'company_id' => $waiter->company_id,
                 'restaurant_id' => $restaurantId,
                 'account_id' => $account->id,

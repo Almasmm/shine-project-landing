@@ -265,6 +265,85 @@ class BanquetCostService
         ]);
     }
 
+
+    /* ------------------------------------------ Начисление персоналу (§11) */
+
+    /**
+     * Признать оплату персонала расходом того банкета, который её породил.
+     *
+     * Раньше расход появлялся в момент выплаты ведомости — через недели
+     * после события. Свежий банкет из-за этого всегда занижал затраты:
+     * выручка уже есть, а официантов и поваров ещё нет.
+     *
+     * Метод идемпотентен и досчитывает разницу, а не пишет заново: смены
+     * правятся после банкета, ставка повара может смениться, отчёт
+     * пересобирается сколько угодно раз. Повторный вызов без изменений
+     * не создаёт ничего.
+     */
+    public function recogniseStaffAccrual(EventBooking $booking, ?int $userId = null): void
+    {
+        // До проведения банкета начислять нечего: людей ещё не было.
+        if (! in_array($booking->status, ['CONFIRMED', 'COMPLETED'], true)) {
+            return;
+        }
+
+        $waiters = round((float) $booking->shifts()->where('attendance', '!=', 'NO_SHOW')->get()
+            ->sum(fn (\App\Models\WaiterShift $s) => $s->computePayment()), 2);
+
+        $cooks = round($booking->seatsTotal() * \App\Models\CookRate::rateFor(
+            $booking->company_id, $booking->restaurant_id, $booking->date->toDateString()
+        ), 2);
+
+        $this->syncAccrual($booking, LedgerEvent::WAITER_ACCRUAL, 'waiters', 'Официанты (банкетные)',
+            $waiters, "Начисление официантам за банкет {$booking->public_id}", $userId);
+
+        $this->syncAccrual($booking, LedgerEvent::COOK_ACCRUAL, 'cooks', 'Повара (сдельно)',
+            $cooks, "Начисление поварам за банкет {$booking->public_id}", $userId);
+    }
+
+    /** Довести уже признанную сумму по событию до целевой, не переписывая историю. */
+    private function syncAccrual(
+        EventBooking $booking,
+        string $event,
+        string $categorySlug,
+        string $categoryName,
+        float $target,
+        string $description,
+        ?int $userId
+    ): void {
+        $posted = round((float) Transaction::where('reference_type', EventBooking::class)
+            ->where('reference_id', $booking->id)
+            ->where('ledger_event', $event)
+            ->sum('amount'), 2);
+
+        $delta = round($target - $posted, 2);
+        if (abs($delta) < 0.01) {
+            return;
+        }
+
+        $category = \App\Models\TransactionCategory::firstOrCreate(
+            ['company_id' => $booking->company_id, 'slug' => $categorySlug, 'type' => 'expense'],
+            ['name' => $categoryName, 'cash_flow_section' => 'operating', 'is_system' => true]
+        );
+
+        Transaction::create([
+            ...LedgerEvent::flags($event),
+            'company_id' => $booking->company_id,
+            'restaurant_id' => $booking->restaurant_id,
+            // Счёта нет: начисление деньгами не двигает, ведомость платится позже.
+            'account_id' => null,
+            'category_id' => $category->id,
+            'type' => 'expense',
+            'status' => 'APPROVED',
+            'amount' => $delta,
+            'date' => $booking->date->toDateString(),
+            'description' => $posted > 0 ? $description.' (уточнение)' : $description,
+            'reference_type' => EventBooking::class,
+            'reference_id' => $booking->id,
+            'created_by' => $userId,
+        ]);
+    }
+
     /** Фактическая себестоимость: Σ выдач − Σ возвратов. */
     public function actualCogs(EventBooking $booking): float
     {

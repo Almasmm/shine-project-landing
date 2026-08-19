@@ -362,6 +362,10 @@ class EventCrmController extends Controller
     {
         $event->loadMissing('payments');
 
+        // §11 ТЗ: оплата персонала — расход этого банкета, а не того месяца,
+        // в котором администратор проведёт ведомость.
+        app(\App\Services\BanquetCostService::class)->recogniseStaffAccrual($event, request()->user()?->id);
+
         if ($event->final_amount === null && $event->invoiceTotal() > 0) {
             $event->update(['final_amount' => $event->invoiceTotal()]);
         }

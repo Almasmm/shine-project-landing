@@ -11,6 +11,7 @@ use App\Models\CookRate;
 use App\Models\EventBooking;
 use App\Models\Transaction;
 use App\Models\TransactionCategory;
+use App\Support\LedgerEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -126,7 +127,10 @@ class CookPayoutController extends Controller
 
             $restaurantName = $lines->first()['booking']->restaurant?->name;
 
+            // Выплата — движение денег: расход признан начислением на дату
+            // каждого банкета, здесь деньги просто уходят из кассы.
             $tx = Transaction::create([
+                ...LedgerEvent::flags(LedgerEvent::STAFF_PAYOUT),
                 'company_id' => $companyId,
                 'restaurant_id' => (int) $data['restaurant_id'],
                 'account_id' => $account->id,

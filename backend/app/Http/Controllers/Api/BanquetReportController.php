@@ -356,6 +356,10 @@ class BanquetReportController extends Controller
         $report->revenue_menu = $event->baseAmount();
         $report->revenue_services = $event->servicesTotal();
         $report->discount_total = $event->discountValue();
+        // Смены и ставки правятся после банкета — начисление досчитывается
+        // разницей, поэтому пересборка отчёта его не удваивает.
+        $this->costs->recogniseStaffAccrual($event, request()->user()?->id);
+
         $report->cogs_plan = $this->costs->plannedCost($event)['total'];
         $report->cogs_actual = $this->costs->actualCogs($event);
 

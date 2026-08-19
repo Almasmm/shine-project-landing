@@ -70,7 +70,7 @@ class CookPayoutTest extends TestCase
         $this->assertSame(34, $body['data'][0]['guests']);
     }
 
-    public function test_payment_creates_an_expense_that_reaches_the_finance_screen(): void
+    public function test_payout_moves_cash_while_the_expense_lives_on_the_banquet_date(): void
     {
         Sanctum::actingAs($this->owner);
         $this->makeBooking();
@@ -92,9 +92,18 @@ class CookPayoutTest extends TestCase
         $this->assertSame('PAID', $tx->status);
         $this->assertSame('cooks', $tx->category->slug);
 
-        // Главное: расход виден там же, где его ждет владелец.
-        $summary = $this->getJson('/api/transactions?type=expense&preset=month')->assertOk()->json('summary');
-        $this->assertEqualsWithDelta(14100.0, $summary['total_expense'], 0.01);
+        // Выплата двигает деньги, но расходом второй раз не становится:
+        // он признан начислением на дату каждого банкета.
+        $this->assertSame(\App\Support\LedgerEvent::STAFF_PAYOUT, $tx->ledger_event);
+        $this->assertFalse($tx->affects_pnl);
+        $this->assertTrue($tx->affects_cash);
+
+        // Расход по поварам в прибыли равен начислению, а не выплате,
+        // и стоит датой банкета.
+        $accrued = (float) Transaction::where('type', 'expense')->affectingProfit()
+            ->whereHas('category', fn ($q) => $q->where('slug', 'cooks'))
+            ->sum('amount');
+        $this->assertEqualsWithDelta(14100.0, $accrued, 0.01);
     }
 
     public function test_second_payment_does_not_double_charge_the_same_banquet(): void
