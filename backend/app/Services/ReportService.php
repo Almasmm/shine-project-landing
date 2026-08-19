@@ -31,20 +31,50 @@ class ReportService
 
     private function kpiSet(int $companyId, array $restaurantIds, Period $period): array
     {
-        // The POS module is frozen for the banquet business. The overview must
-        // therefore follow actual banquet payments instead of legacy receipts.
-        $payments = DB::table('event_payments')
+        /*
+         * Выручка — признанная, а не полученная: услуга оказана на дате
+         * мероприятия, там же ей и место. Раньше здесь суммировались
+         * платежи, из-за чего задаток за сентябрьскую свадьбу попадал
+         * в июньскую выручку, а её продукты и персонал — в сентябрьский
+         * расход. Одна сторона по кассе, другая по начислению.
+         */
+        $revenueAgg = (float) Transaction::where('company_id', $companyId)
+            ->where('type', 'income')->affectingProfit()
+            ->whereIn('status', ['APPROVED', 'PAID'])
+            ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
+            ->whereBetween('date', [$period->fromDate(), $period->toDate()])
+            ->sum('amount');
+
+        // Мероприятия и гости — по дате события, в одном ритме с выручкой.
+        $heldBookings = EventBooking::where('company_id', $companyId)
+            ->whereIn('restaurant_id', $restaurantIds)
+            ->whereIn('status', ['CONFIRMED', 'COMPLETED'])
+            ->whereBetween('date', [$period->fromDate(), $period->toDate()])
+            ->get(['id', 'guests', 'seats', 'podium_seats']);
+
+        $guests = (int) $heldBookings->sum('guests');
+        $eventsCount = $heldBookings->count();
+
+        $refundsTotal = (float) DB::table('event_payments')
             ->join('event_bookings', 'event_bookings.id', '=', 'event_payments.event_booking_id')
             ->where('event_payments.company_id', $companyId)
             ->whereIn('event_bookings.restaurant_id', $restaurantIds)
+            ->where('event_payments.type', 'refund')
             ->whereBetween('event_payments.date', [$period->fromDate(), $period->toDate()])
-            ->selectRaw("COALESCE(SUM(CASE WHEN event_payments.type = 'refund' THEN -event_payments.amount ELSE event_payments.amount END),0) as revenue, COALESCE(SUM(CASE WHEN event_payments.type = 'refund' THEN event_payments.amount ELSE 0 END),0) as refunds, COUNT(DISTINCT event_payments.event_booking_id) as events_count")
-            ->first();
+            ->sum('event_payments.amount');
 
-        $guests = (int) EventBooking::where('company_id', $companyId)
-            ->whereIn('restaurant_id', $restaurantIds)
-            ->whereHas('payments', fn ($q) => $q->whereBetween('date', [$period->fromDate(), $period->toDate()]))
-            ->sum('guests');
+        // Получено авансом за мероприятия, которых ещё не было: деньги
+        // в кассе есть, выручки пока нет. Без этой цифры они выглядят
+        // пропавшими.
+        $prepaid = (float) DB::table('event_payments')
+            ->join('event_bookings', 'event_bookings.id', '=', 'event_payments.event_booking_id')
+            ->where('event_payments.company_id', $companyId)
+            ->whereIn('event_bookings.restaurant_id', $restaurantIds)
+            ->whereNotIn('event_bookings.status', ['CANCELLED', 'LOST'])
+            ->where('event_bookings.date', '>', $period->toDate())
+            ->whereBetween('event_payments.date', [$period->fromDate(), $period->toDate()])
+            ->selectRaw("COALESCE(SUM(CASE WHEN event_payments.type = 'refund' THEN -event_payments.amount ELSE event_payments.amount END),0) as v")
+            ->value('v');
 
         $expenses = (float) Transaction::where('company_id', $companyId)
             ->where('type', 'expense')->affectingProfit()
@@ -75,8 +105,7 @@ class ReportService
             ->whereRaw('COALESCE(paid_date, date) BETWEEN ? AND ?', [$period->fromDate(), $period->toDate()])
             ->sum('amount');
 
-        $revenue = (float) $payments->revenue;
-        $eventsCount = (int) $payments->events_count;
+        $revenue = round($revenueAgg, 2);
 
         return [
             'revenue' => round($revenue, 2),
@@ -90,7 +119,9 @@ class ReportService
             'average_check' => $eventsCount > 0 ? round($revenue / $eventsCount, 2) : 0,
             'revenue_per_guest' => $guests > 0 ? round($revenue / $guests, 2) : 0,
             'discounts' => 0,
-            'refunds' => round((float) $payments->refunds, 2),
+            'refunds' => round($refundsTotal, 2),
+            // Деньги за будущие мероприятия: в кассе есть, в выручке ещё нет.
+            'prepaid_future' => round($prepaid, 2),
             'margin' => $revenue > 0 ? round(($revenue - $expenses) / $revenue * 100, 1) : 0,
         ];
     }
@@ -105,18 +136,14 @@ class ReportService
             'month' => ["DATE_FORMAT(date, '%Y-%m-01')", 'month'],
             default => ['DATE(date)', 'day'],
         };
-        $paymentExpr = match ($group) {
-            'week' => "DATE_FORMAT(DATE_SUB(event_payments.date, INTERVAL WEEKDAY(event_payments.date) DAY), '%Y-%m-%d')",
-            'month' => "DATE_FORMAT(event_payments.date, '%Y-%m-01')",
-            default => 'DATE(event_payments.date)',
-        };
-
-        $revenue = DB::table('event_payments')
-            ->join('event_bookings', 'event_bookings.id', '=', 'event_payments.event_booking_id')
-            ->where('event_payments.company_id', $companyId)
-            ->whereIn('event_bookings.restaurant_id', $restaurantIds)
-            ->whereBetween('event_payments.date', [$period->fromDate(), $period->toDate()])
-            ->selectRaw("$paymentExpr as bucket, COALESCE(SUM(CASE WHEN event_payments.type = 'refund' THEN -event_payments.amount ELSE event_payments.amount END),0) as value")
+        // Выручка и расход строятся по одной базе — признанию, — иначе
+        // график сравнивал бы кассу с начислением.
+        $revenue = Transaction::where('company_id', $companyId)
+            ->where('type', 'income')->affectingProfit()
+            ->whereIn('status', ['APPROVED', 'PAID'])
+            ->where(fn ($q) => $q->whereIn('restaurant_id', $restaurantIds)->orWhereNull('restaurant_id'))
+            ->whereBetween('date', [$period->fromDate(), $period->toDate()])
+            ->selectRaw("$expr as bucket, COALESCE(SUM(amount),0) as value")
             ->groupBy('bucket')->orderBy('bucket')->pluck('value', 'bucket');
 
         $expenses = Transaction::where('company_id', $companyId)
@@ -147,28 +174,27 @@ class ReportService
             ->orderBy('sort_order')
             ->get(['id', 'name', 'slug', 'cuisine', 'cover_image']);
 
-        $paymentAgg = DB::table('event_payments')
-            ->join('event_bookings', 'event_bookings.id', '=', 'event_payments.event_booking_id')
-            ->where('event_payments.company_id', $companyId)
-            ->whereIn('event_bookings.restaurant_id', $restaurantIds)
-            ->whereBetween('event_payments.date', [$period->fromDate(), $period->toDate()])
-            ->selectRaw("event_bookings.restaurant_id, COALESCE(SUM(CASE WHEN event_payments.type = 'refund' THEN -event_payments.amount ELSE event_payments.amount END),0) as revenue")
-            ->groupBy('event_bookings.restaurant_id')->get()->keyBy('restaurant_id');
+        // Выручка — признанная на дате мероприятия, в одном ритме с расходом.
+        $revenueQuery = fn (Period $p) => Transaction::where('company_id', $companyId)
+            ->where('type', 'income')->affectingProfit()
+            ->whereIn('status', ['APPROVED', 'PAID'])
+            ->whereIn('restaurant_id', $restaurantIds)
+            ->whereBetween('date', [$p->fromDate(), $p->toDate()])
+            ->selectRaw('restaurant_id, COALESCE(SUM(amount),0) as revenue')
+            ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
+
+        $paymentAgg = $revenueQuery($period);
 
         $eventAgg = EventBooking::where('company_id', $companyId)
             ->whereIn('restaurant_id', $restaurantIds)
-            ->whereHas('payments', fn ($q) => $q->whereBetween('date', [$period->fromDate(), $period->toDate()]))
-            ->selectRaw('restaurant_id, COUNT(*) as events_count, COALESCE(SUM(guests),0) as guests')
+            ->whereIn('status', ['CONFIRMED', 'COMPLETED'])
+            ->whereBetween('date', [$period->fromDate(), $period->toDate()])
+            ->selectRaw('restaurant_id, COUNT(*) as events_count, COALESCE(SUM(guests),0) as guests,
+                COALESCE(SUM(COALESCE(seats, guests) + COALESCE(podium_seats, 0)),0) as seats')
             ->groupBy('restaurant_id')->get()->keyBy('restaurant_id');
 
         $prev = $period->previous();
-        $prevAgg = DB::table('event_payments')
-            ->join('event_bookings', 'event_bookings.id', '=', 'event_payments.event_booking_id')
-            ->where('event_payments.company_id', $companyId)
-            ->whereIn('event_bookings.restaurant_id', $restaurantIds)
-            ->whereBetween('event_payments.date', [$prev->fromDate(), $prev->toDate()])
-            ->selectRaw("event_bookings.restaurant_id, COALESCE(SUM(CASE WHEN event_payments.type = 'refund' THEN -event_payments.amount ELSE event_payments.amount END),0) as revenue")
-            ->groupBy('event_bookings.restaurant_id')->get()->keyBy('restaurant_id');
+        $prevAgg = $revenueQuery($prev);
 
         $expenseAgg = Transaction::where('type', 'expense')->affectingProfit()
             ->whereIn('restaurant_id', $restaurantIds)
@@ -215,6 +241,8 @@ class ReportService
             $prevRevenue = (float) ($prevAgg[$r->id]->revenue ?? 0);
             $events = (int) ($eventAgg[$r->id]->events_count ?? 0);
             $guests = (int) ($eventAgg[$r->id]->guests ?? 0);
+            // Платят за посадочные места вместе с подиумом, а не за явку.
+            $seats = (int) ($eventAgg[$r->id]->seats ?? 0);
             $foodCost = (float) ($foodCostAgg[$r->id]->v ?? 0);
             $salary = (float) ($salaryAgg[$r->id]->v ?? 0);
             $pieceRate = (float) ($pieceRateAgg[$r->id]->v ?? 0);
@@ -235,6 +263,7 @@ class ReportService
                 'orders' => $events,
                 'events' => $events,
                 'guests' => $guests,
+                'seats' => $seats,
                 'average_check' => $events > 0 ? round($revenue / $events, 2) : 0,
                 'food_cost_percent' => $revenue > 0 ? round($foodCost / $revenue * 100, 1) : 0,
                 'payroll' => round($payroll, 2),

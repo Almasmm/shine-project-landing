@@ -82,7 +82,13 @@ class EventPaymentController extends Controller
                 ]
             );
 
+            // Платёж — движение денег. Выручка признаётся датой мероприятия,
+            // поэтому задаток за сентябрьскую свадьбу не попадёт в июньскую
+            // прибыль. Разница между признанным и полученным — дебиторка.
             $tx = Transaction::create([
+                ...\App\Support\LedgerEvent::flags(
+                    $isRefund ? \App\Support\LedgerEvent::CLIENT_REFUND : \App\Support\LedgerEvent::CLIENT_PAYMENT
+                ),
                 'company_id' => $event->company_id,
                 'restaurant_id' => $event->restaurant_id,
                 'account_id' => $account->id,
@@ -131,6 +137,11 @@ class EventPaymentController extends Controller
             if ($data['type'] === 'purchasing' && $event->guests_locked_at === null) {
                 $event->update(['guests_locked_at' => now()]);
             }
+
+            // Банкет мог уже состояться — тогда признание надо догнать:
+            // сумма счёта могла измениться вместе с платежом.
+            app(\App\Services\BanquetCostService::class)
+                ->recogniseRevenue($event->fresh(), $request->user()->id);
 
             return $payment;
         });

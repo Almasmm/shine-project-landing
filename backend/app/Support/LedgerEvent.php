@@ -70,6 +70,20 @@ final class LedgerEvent
     /** Ведомость выплачена — деньги ушли из кассы. */
     public const STAFF_PAYOUT = 'staff_payout';
 
+    /* ------------------------------------------------------------- Выручка */
+
+    /** Мероприятие проведено — счёт клиента становится выручкой. */
+    public const BANQUET_REVENUE = 'banquet_revenue';
+
+    /** Мероприятие отменено — удержанный задаток остаётся у ресторана. */
+    public const FORFEITED_DEPOSIT = 'forfeited_deposit';
+
+    /** Клиент внёс деньги: задаток, оплата на закуп или финальный платёж. */
+    public const CLIENT_PAYMENT = 'client_payment';
+
+    /** Возврат клиенту. */
+    public const CLIENT_REFUND = 'client_refund';
+
     /* -------------------------------------------------------------- Прочее */
 
     /**
@@ -130,6 +144,34 @@ final class LedgerEvent
             'pnl' => false,
             'cash' => true,
         ],
+        self::BANQUET_REVENUE => [
+            'title' => 'Выручка банкета',
+            'when' => 'когда мероприятие проведено; сумма счёта вместе с услугами и за вычетом скидки',
+            'date' => 'дата мероприятия',
+            'pnl' => true,
+            'cash' => false,
+        ],
+        self::FORFEITED_DEPOSIT => [
+            'title' => 'Удержанный задаток',
+            'when' => 'при отмене мероприятия; §7.2 ТЗ — задаток не возвращается ни при каких обстоятельствах',
+            'date' => 'дата отмены — мероприятия не было, и привязывать доход к его дате нельзя',
+            'pnl' => true,
+            'cash' => false,
+        ],
+        self::CLIENT_PAYMENT => [
+            'title' => 'Платёж клиента',
+            'when' => 'при получении задатка, оплаты на закуп или финального платежа',
+            'date' => 'дата платежа',
+            'pnl' => false,
+            'cash' => true,
+        ],
+        self::CLIENT_REFUND => [
+            'title' => 'Возврат клиенту',
+            'when' => 'при возврате денег клиенту',
+            'date' => 'дата возврата',
+            'pnl' => false,
+            'cash' => true,
+        ],
         self::GENERAL => [
             'title' => 'Обычная операция',
             'when' => 'аренда, коммуналка, оклады, ручные доходы и расходы',
@@ -155,6 +197,15 @@ final class LedgerEvent
             'affects_pnl' => $row['pnl'],
             'affects_cash' => $row['cash'],
         ];
+    }
+
+    /** События, двигающие только деньги: признания за ними ещё нет или уже было. */
+    public static function cashOnly(): array
+    {
+        return array_keys(array_filter(
+            self::RECOGNITION,
+            fn (array $r) => $r['cash'] && ! $r['pnl']
+        ));
     }
 
     /** События, создающие расход по потреблению, а не по оплате. */

@@ -33,7 +33,7 @@ const TX_STATUS = {
  * итог по типу не рисуются, их место занимают общие показатели периода
  * над вкладками.
  */
-export default function TransactionsPage({ type, title, subtitle, embedded = false }) {
+export default function TransactionsPage({ type, title, subtitle, embedded = false, basis }) {
   const { params } = useFilters()
   const { can } = useAuth()
   const qc = useQueryClient()
@@ -45,8 +45,8 @@ export default function TransactionsPage({ type, title, subtitle, embedded = fal
   const [confirmDelete, setConfirmDelete] = useState(null)
 
   const listParams = useMemo(
-    () => ({ ...params, type, page, search: search || undefined, category_id: categoryId || undefined }),
-    [params, type, page, search, categoryId]
+    () => ({ ...params, type, basis, page, search: search || undefined, category_id: categoryId || undefined }),
+    [params, type, basis, page, search, categoryId]
   )
 
   const { data, isLoading, isError, refetch } = useQuery({

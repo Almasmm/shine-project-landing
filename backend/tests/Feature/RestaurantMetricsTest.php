@@ -76,6 +76,10 @@ class RestaurantMetricsTest extends TestCase
             'company_id' => $this->company->id, 'type' => 'final', 'amount' => $amount,
             'method' => 'cash', 'account_id' => $this->account->id, 'date' => now()->toDateString(),
         ]);
+
+        // Выручка — признанная на дате мероприятия, а не полученные деньги.
+        $booking->update(['price_per_seat' => null, 'agreed_amount' => $amount]);
+        app(\App\Services\BanquetCostService::class)->recogniseRevenue($booking->fresh(), $this->owner->id);
     }
 
     public function test_payroll_metric_covers_every_person_not_only_salaries(): void

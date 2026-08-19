@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useFilters } from '@/context/FiltersContext'
+import { Wallet } from 'lucide-react'
 import { KpiCard } from '@/components/dashboard'
+import { money } from '@/lib/format'
 import { Segmented, ErrorState } from '@/components/ui'
 import { tr } from '@/lib/i18n'
 import TransactionsPage from './TransactionsPage'
@@ -48,9 +50,9 @@ export default function Finance() {
   }
 
   /*
-   * Показатели берём из того же источника, что и «Обзор»: выручка — это
-   * фактические платежи по банкетам, а не чеки замороженного POS. Иначе
-   * одна и та же прибыль отличалась бы на двух экранах.
+   * Показатели берём из того же источника, что и «Обзор»: выручка —
+   * признанная на датах мероприятий, расход — на датах потребления.
+   * Иначе одна и та же прибыль отличалась бы на двух экранах.
    */
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['finance-kpis', params],
@@ -81,11 +83,29 @@ export default function Finance() {
         <KpiCard label="Чистая прибыль" value={cur?.net_profit} previous={prev?.net_profit} loading={isLoading} />
       </div>
 
+      {/*
+        * Доход — признанный на датах мероприятий. Задатки за будущие
+        * свадьбы в него не входят, и без этой строки они выглядели бы
+        * пропавшими: деньги в кассе есть, а в выручке их нет.
+        */}
+      {cur?.prepaid_future > 0 && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-l-2 border-gold bg-cream/60 px-4 py-3">
+          <Wallet className="h-4 w-4 shrink-0 self-center text-gold-dark" />
+          <span className="text-[13px] text-walnut">{tr('Получено авансом за будущие мероприятия')}</span>
+          <span className="tabular-nums text-[15px] font-semibold text-espresso">{money(cur.prepaid_future)}</span>
+          <span className="text-[12px] text-mist">
+            {tr('деньги уже в кассе; выручкой станут на датах этих мероприятий')}
+          </span>
+        </div>
+      )}
+
       {tab === 'income' && (
-        <TransactionsPage embedded type="income" title="Доходы" subtitle="Все поступления за выбранный период" />
+        <TransactionsPage embedded basis="profit" type="income" title="Доходы"
+          subtitle="Признанная выручка мероприятий и прочие доходы периода. Полученные деньги — во вкладке «Движение денег»" />
       )}
       {tab === 'expenses' && (
-        <TransactionsPage embedded type="expense" title="Расходы" subtitle="Операционные и прочие расходы за период" />
+        <TransactionsPage embedded basis="profit" type="expense" title="Расходы"
+          subtitle="Расходы, признанные в периоде: продукты по выдачам, персонал по банкетам, постоянные затраты" />
       )}
       {tab === 'debts' && <Debts embedded />}
       {tab === 'cash-flow' && <CashFlow embedded />}

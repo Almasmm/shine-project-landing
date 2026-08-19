@@ -269,4 +269,112 @@ class CostReconciliationTest extends TestCase
         $this->putJson("/api/waiter-shifts/{$shift['id']}", ['attendance' => 'SHOWED', 'bonus' => 2000])->assertOk();
         $this->assertEqualsWithDelta(12000.0, $accrued(), 0.01);
     }
+
+    /* ---------------------------------------------------------- Выручка --- */
+
+    /** Признанный доход в «Финансах» за период. */
+    private function revenueInFinance(string $from, string $to): float
+    {
+        return (float) Transaction::where('company_id', $this->company->id)
+            ->where('type', 'income')->affectingProfit()
+            ->whereIn('status', ['APPROVED', 'PAID'])
+            ->whereBetween('date', [$from, $to])
+            ->sum('amount');
+    }
+
+    private function pay(EventBooking $booking, string $type, float $amount): void
+    {
+        $this->postJson("/api/events/{$booking->id}/payments", [
+            'type' => $type, 'amount' => $amount, 'method' => 'cash',
+            'account_id' => $this->account->id, 'date' => now()->toDateString(),
+        ])->assertStatus(201);
+    }
+
+    /**
+     * Σ выручки банкетов месяца = доход в «Финансах» за тот же месяц,
+     * а Σ поступлений = приток в «Движении денег». Две базы, каждая
+     * сходится сама с собой.
+     */
+    public function test_revenue_and_cash_each_reconcile_on_their_own_basis(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $from = now()->startOfMonth()->toDateString();
+        $to = now()->endOfMonth()->toDateString();
+
+        $held = $this->makeBooking(now()->startOfMonth()->addDays(1)->toDateString(), 4);
+        $held->update(['status' => 'AGREED']);
+        $this->pay($held, 'deposit', 100000);
+        $this->costs->recogniseRevenue($held->fresh(), $this->owner->id);
+
+        // Счёт: 30 мест × 10 000 ₸.
+        $this->assertEqualsWithDelta(300000.0, $this->revenueInFinance($from, $to), 0.01,
+            'Выручка банкетов месяца разошлась с доходом в «Финансах».');
+
+        // Деньги пришли только на 100 000 — остальное клиент ещё должен.
+        $cash = $this->getJson('/api/reports/cash-flow?preset=month')->assertOk()->json('data');
+        $this->assertEqualsWithDelta(100000.0, $cash['total_inflows'], 0.01,
+            'Приток в «Движении денег» разошёлся с поступлениями.');
+    }
+
+    /**
+     * Мероприятие прошло, финальный платёж не внесён: выручка признана
+     * целиком, деньги пришли частично, разница обязана сойтись с долгом.
+     */
+    public function test_unpaid_banquet_leaves_a_debt_equal_to_revenue_minus_cash(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $booking = $this->makeBooking(now()->subDays(3)->toDateString(), 5);
+        $booking->update(['status' => 'AGREED']);
+        $this->pay($booking, 'deposit', 120000);
+
+        // Закрытие банкета признаёт выручку и открывает дебиторку.
+        $this->putJson("/api/events/{$booking->id}", ['status' => 'COMPLETED'])->assertOk();
+
+        $fresh = $booking->fresh();
+        $revenue = round((float) Transaction::where('reference_id', $fresh->id)
+            ->where('reference_type', EventBooking::class)
+            ->where('ledger_event', LedgerEvent::BANQUET_REVENUE)->sum('amount'), 2);
+        $received = $fresh->paidTotal();
+        $debt = (float) \App\Models\Debt::where('reference_type', EventBooking::class)
+            ->where('reference_id', $fresh->id)->where('type', 'receivable')->sum('amount');
+
+        $this->assertEqualsWithDelta(300000.0, $revenue, 0.01);
+        $this->assertEqualsWithDelta(120000.0, $received, 0.01);
+        $this->assertEqualsWithDelta($revenue - $received, $debt, 0.01,
+            'Дебиторка не равна разнице между признанной выручкой и поступлениями.');
+    }
+
+    /**
+     * §7.2 ТЗ: задаток не возвращается. Мероприятия не было, поэтому
+     * выручки банкета нет, а удержанный задаток — доход датой отмены,
+     * а не датой, которой не случилось.
+     */
+    public function test_cancelled_event_books_the_kept_deposit_on_the_cancellation_date(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        // Банкет был назначен на будущее и отменён сегодня.
+        $booking = $this->makeBooking(now()->addDays(20)->toDateString(), 6);
+        $booking->update(['status' => 'AGREED']);
+        $this->pay($booking, 'deposit', 90000);
+
+        $this->putJson("/api/events/{$booking->id}", [
+            'status' => 'CANCELLED', 'cancelled_reason' => 'Клиент отказался',
+        ])->assertOk();
+
+        $kept = Transaction::where('reference_id', $booking->id)
+            ->where('reference_type', EventBooking::class)
+            ->where('ledger_event', LedgerEvent::FORFEITED_DEPOSIT)
+            ->firstOrFail();
+
+        $this->assertEqualsWithDelta(90000.0, (float) $kept->amount, 0.01);
+        $this->assertSame(now()->toDateString(), $kept->date->toDateString(),
+            'Доход от удержанного задатка привязан к дате несостоявшегося мероприятия.');
+
+        // Выручки банкета при этом нет: услуга не оказана.
+        $this->assertEqualsWithDelta(0.0, (float) Transaction::where('reference_id', $booking->id)
+            ->where('ledger_event', LedgerEvent::BANQUET_REVENUE)->sum('amount'), 0.01);
+    }
 }

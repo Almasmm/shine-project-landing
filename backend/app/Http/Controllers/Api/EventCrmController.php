@@ -190,6 +190,7 @@ class EventCrmController extends Controller
 
             match ($event->status) {
                 'CANCELLED' => $this->onCancelled($event),
+                // §7.2: задаток не возвращается — он доход датой отмены.
                 'COMPLETED' => $this->onCompleted($event),
                 default => null,
             };
@@ -331,6 +332,12 @@ class EventCrmController extends Controller
     /** Отмена: депозит удержан (доход), ждущие клиенты — в уведомление (§5.2, §5.11). */
     private function onCancelled(EventBooking $event): void
     {
+        // §7.2 ТЗ: задаток не возвращается ни при каких обстоятельствах.
+        // Мероприятия не было, поэтому доход признаётся датой отмены —
+        // привязывать его к дате, которой не случилось, нельзя.
+        app(\App\Services\BanquetCostService::class)
+            ->recogniseRevenue($event->fresh(), request()->user()?->id);
+
         $waiting = \App\Models\WaitlistEntry::with('customer:id,name,phone')
             ->where('restaurant_id', $event->restaurant_id)
             ->whereDate('date', $event->date)
@@ -364,7 +371,10 @@ class EventCrmController extends Controller
 
         // §11 ТЗ: оплата персонала — расход этого банкета, а не того месяца,
         // в котором администратор проведёт ведомость.
-        app(\App\Services\BanquetCostService::class)->recogniseStaffAccrual($event, request()->user()?->id);
+        $costs = app(\App\Services\BanquetCostService::class);
+        $costs->recogniseStaffAccrual($event, request()->user()?->id);
+        // Услуга оказана — счёт клиента становится выручкой этой датой.
+        $costs->recogniseRevenue($event, request()->user()?->id);
 
         if ($event->final_amount === null && $event->invoiceTotal() > 0) {
             $event->update(['final_amount' => $event->invoiceTotal()]);

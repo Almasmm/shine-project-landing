@@ -4,12 +4,20 @@ namespace Tests\Feature;
 
 use App\Models\Customer;
 use App\Models\EventBooking;
-use App\Models\EventPayment;
+use App\Services\BanquetCostService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Support\SetsUpCompany;
 use Tests\TestCase;
 
+/**
+ * «Обзор» показывает признанную выручку, а не полученные деньги.
+ *
+ * Раньше здесь суммировались платежи по дате поступления: задаток за
+ * сентябрьскую свадьбу попадал в июньскую выручку, а её продукты и
+ * персонал — в сентябрьский расход. Одна сторона по кассе, другая по
+ * начислению — расхождение было гарантировано.
+ */
 class DashboardBanquetOverviewTest extends TestCase
 {
     use RefreshDatabase, SetsUpCompany;
@@ -21,65 +29,96 @@ class DashboardBanquetOverviewTest extends TestCase
         Sanctum::actingAs($this->owner);
     }
 
-    public function test_overview_uses_banquet_payments_instead_of_frozen_pos_orders(): void
+    private function makeBooking(string $date, string $status = 'AGREED'): EventBooking
     {
-        $customer = Customer::create([
-            'company_id' => $this->company->id,
-            'name' => 'Клиент банкета',
-            'phone' => '+77770000077',
-        ]);
+        $customer = Customer::firstOrCreate(
+            ['company_id' => $this->company->id, 'phone' => '+77770000077'],
+            ['name' => 'Клиент банкета']
+        );
 
-        $booking = EventBooking::create([
-            'public_id' => 'EV-TEST-0001',
+        return EventBooking::create([
+            'public_id' => EventBooking::generatePublicId(),
             'company_id' => $this->company->id,
             'restaurant_id' => $this->restaurant->id,
             'event_space_id' => $this->space->id,
             'customer_id' => $customer->id,
-            'date' => now()->addDays(10)->toDateString(),
-            'start_time' => '17:00:00',
-            'end_time' => '22:00:00',
-            'duration_hours' => 5,
-            'guests' => 80,
-            'event_type' => 'WEDDING',
-            'status' => 'CONFIRMED',
+            'date' => $date,
+            'start_time' => '17:00:00', 'end_time' => '22:00:00',
+            'duration_hours' => 5, 'duration_minutes' => 300,
+            'guests' => 80, 'seats' => 80, 'podium_seats' => 4,
+            'price_per_seat' => 10000,
+            'event_type' => 'WEDDING', 'status' => $status,
         ]);
+    }
 
-        EventPayment::create([
-            'company_id' => $this->company->id,
-            'event_booking_id' => $booking->id,
-            'type' => 'deposit',
-            'amount' => 1_000_000,
-            'method' => 'card',
+    private function pay(EventBooking $booking, string $type, float $amount, ?string $date = null): void
+    {
+        $this->postJson("/api/events/{$booking->id}/payments", [
+            'type' => $type, 'amount' => $amount, 'method' => 'cash',
             'account_id' => $this->account->id,
-            'date' => now()->toDateString(),
-            'created_by' => $this->owner->id,
-        ]);
-        EventPayment::create([
-            'company_id' => $this->company->id,
-            'event_booking_id' => $booking->id,
-            'type' => 'refund',
-            'amount' => 100_000,
-            'method' => 'card',
-            'account_id' => $this->account->id,
-            'date' => now()->toDateString(),
-            'created_by' => $this->owner->id,
-        ]);
+            'date' => $date ?? now()->toDateString(),
+            ...($type === 'refund' ? ['reason' => 'Возврат по договорённости'] : []),
+        ])->assertStatus(201);
+    }
 
-        $overview = $this->getJson('/api/dashboard/overview?restaurant_id='.$this->restaurant->id.'&preset=30d')
-            ->assertOk()
-            ->json('data.current');
+    private function overview(): array
+    {
+        return $this->getJson('/api/dashboard/overview?restaurant_id='.$this->restaurant->id.'&preset=30d')
+            ->assertOk()->json('data.current');
+    }
 
-        $this->assertEqualsWithDelta(900_000, $overview['revenue'], 0.01);
+    /**
+     * Проведённый банкет даёт выручку на своей дате: 84 места × 10 000 ₸.
+     * Полученные деньги на неё не влияют — важна оказанная услуга.
+     */
+    public function test_revenue_is_recognised_on_the_event_date(): void
+    {
+        $booking = $this->makeBooking(now()->subDays(3)->toDateString());
+        $this->pay($booking, 'deposit', 100000);
+        app(BanquetCostService::class)->recogniseRevenue($booking->fresh(), $this->owner->id);
+
+        $overview = $this->overview();
+
+        $this->assertEqualsWithDelta(840000, $overview['revenue'], 0.01);
         $this->assertSame(1, $overview['events']);
         $this->assertSame(80, $overview['guests']);
-        $this->assertEqualsWithDelta(900_000, $overview['average_check'], 0.01);
-        $this->assertEqualsWithDelta(100_000, $overview['refunds'], 0.01);
+        $this->assertEqualsWithDelta(0, $overview['prepaid_future'], 0.01);
+    }
+
+    /**
+     * Деньги за будущий банкет — не выручка. Но и не пропажа: они видны
+     * отдельной цифрой, иначе владелец решит, что задатки исчезли.
+     */
+    public function test_money_for_a_future_banquet_is_prepaid_not_revenue(): void
+    {
+        $booking = $this->makeBooking(now()->addDays(10)->toDateString());
+        $this->pay($booking, 'deposit', 1000000);
+
+        $overview = $this->overview();
+
+        $this->assertEqualsWithDelta(0, $overview['revenue'], 0.01,
+            'Задаток за будущее мероприятие попал в выручку периода.');
+        $this->assertEqualsWithDelta(1000000, $overview['prepaid_future'], 0.01,
+            'Полученные авансом деньги нигде не видны.');
+        $this->assertSame(0, $overview['events']);
+
+        // В кассе деньги при этом есть — приток состоялся.
+        $cash = $this->getJson('/api/reports/cash-flow?restaurant_id='.$this->restaurant->id.'&preset=30d')
+            ->assertOk()->json('data');
+        $this->assertEqualsWithDelta(1000000, $cash['total_inflows'], 0.01);
+    }
+
+    /** График строится по той же базе, что и показатели. */
+    public function test_revenue_series_follows_recognition_too(): void
+    {
+        $booking = $this->makeBooking(now()->subDays(3)->toDateString(), 'CONFIRMED');
+        app(BanquetCostService::class)->recogniseRevenue($booking->fresh(), $this->owner->id);
 
         $series = $this->getJson('/api/dashboard/revenue?restaurant_id='.$this->restaurant->id.'&preset=30d&group=day')
-            ->assertOk()
-            ->json('data');
+            ->assertOk()->json('data');
 
         $this->assertCount(1, $series);
-        $this->assertEqualsWithDelta(900_000, $series[0]['revenue'], 0.01);
+        $this->assertSame(now()->subDays(3)->toDateString(), substr($series[0]['date'], 0, 10));
+        $this->assertEqualsWithDelta(840000, $series[0]['revenue'], 0.01);
     }
 }

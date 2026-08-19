@@ -266,6 +266,105 @@ class BanquetCostService
     }
 
 
+    /* ------------------------------------------------- Признание выручки --- */
+
+    /**
+     * Признать выручку банкета в момент, когда услуга оказана.
+     *
+     * Раньше выручкой считались платежи по дате поступления. Задаток за
+     * сентябрьскую свадьбу, полученный в июне, попадал в июньскую выручку,
+     * а продукты и персонал этой свадьбы — в сентябрьский расход: одна
+     * сторона по кассе, другая по начислению. Месяц с большим числом
+     * будущих броней показывал ложный рост.
+     *
+     * Теперь выручка признаётся датой мероприятия, а платежи клиента —
+     * движением денег. Разница между ними и есть дебиторка.
+     *
+     * Метод идемпотентен: счёт правится (места, услуги, скидка), поэтому
+     * признание досчитывается разницей.
+     */
+    public function recogniseRevenue(EventBooking $booking, ?int $userId = null): void
+    {
+        $booking->loadMissing(['services', 'payments']);
+
+        if ($booking->status === 'CANCELLED') {
+            // Мероприятия не было: выручки нет, а удержанный задаток —
+            // доход датой отмены, а не датой, которой не случилось (§7.2).
+            $this->syncRevenue($booking, LedgerEvent::BANQUET_REVENUE, 'event_income', 'Доход от мероприятий',
+                0.0, $booking->date->toDateString(), '', $userId);
+
+            $kept = round($booking->paidByPhase('deposit') - $booking->paidByPhase('refund'), 2);
+            $this->syncRevenue($booking, LedgerEvent::FORFEITED_DEPOSIT, 'forfeited_deposits', 'Удержанные депозиты',
+                max($kept, 0), $this->cancellationDate($booking),
+                "Удержанный задаток по отменённой броне {$booking->public_id}", $userId);
+
+            return;
+        }
+
+        // Услуга оказана — мероприятие состоялось и не потеряно. Будущие
+        // брони выручкой не считаются, сколько бы за них ни внесли.
+        $delivered = in_array($booking->status, ['CONFIRMED', 'COMPLETED'], true)
+            && $booking->date->lte(now()->startOfDay());
+
+        $this->syncRevenue($booking, LedgerEvent::BANQUET_REVENUE, 'event_income', 'Доход от мероприятий',
+            $delivered ? $booking->invoiceTotal() : 0.0, $booking->date->toDateString(),
+            "Выручка банкета {$booking->public_id}", $userId);
+    }
+
+    /**
+     * Дата отмены. Точной отметки в брони нет, поэтому берём момент
+     * последнего изменения — он и есть день, когда бронь стала отменённой.
+     */
+    private function cancellationDate(EventBooking $booking): string
+    {
+        return ($booking->updated_at ?? now())->toDateString();
+    }
+
+    /** Довести признанный доход до целевого, не переписывая историю. */
+    private function syncRevenue(
+        EventBooking $booking,
+        string $event,
+        string $categorySlug,
+        string $categoryName,
+        float $target,
+        string $date,
+        string $description,
+        ?int $userId
+    ): void {
+        $posted = round((float) Transaction::where('reference_type', EventBooking::class)
+            ->where('reference_id', $booking->id)
+            ->where('ledger_event', $event)
+            ->sum('amount'), 2);
+
+        $delta = round($target - $posted, 2);
+        if (abs($delta) < 0.01) {
+            return;
+        }
+
+        $category = \App\Models\TransactionCategory::firstOrCreate(
+            ['company_id' => $booking->company_id, 'slug' => $categorySlug, 'type' => 'income'],
+            ['name' => $categoryName, 'cash_flow_section' => 'operating', 'is_system' => true]
+        );
+
+        Transaction::create([
+            ...LedgerEvent::flags($event),
+            'company_id' => $booking->company_id,
+            'restaurant_id' => $booking->restaurant_id,
+            // Счёта нет: признание деньгами не двигает, платежи идут отдельно.
+            'account_id' => null,
+            'category_id' => $category->id,
+            'type' => 'income',
+            'status' => 'APPROVED',
+            'amount' => $delta,
+            'date' => $date,
+            'counterparty_name' => $booking->customer?->name,
+            'description' => $posted != 0.0 && $description !== '' ? $description.' (уточнение)' : $description,
+            'reference_type' => EventBooking::class,
+            'reference_id' => $booking->id,
+            'created_by' => $userId,
+        ]);
+    }
+
     /* ------------------------------------------ Начисление персоналу (§11) */
 
     /**

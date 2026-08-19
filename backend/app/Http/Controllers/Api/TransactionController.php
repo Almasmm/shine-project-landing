@@ -32,6 +32,14 @@ class TransactionController extends Controller
             ->where('company_id', $request->user()->company_id)
             ->where(fn ($q) => $q->whereIn('restaurant_id', $ids)->orWhereNull('restaurant_id'))
             ->when($request->query('type'), fn ($q, $t) => $q->where('type', $t))
+            /*
+             * База: «Доходы» и «Расходы» показывают начисление — то, из чего
+             * складывается прибыль. Движение денег живёт на своей вкладке.
+             * Без разделения один банкет попадал бы в список дважды:
+             * признанием выручки и платежом клиента.
+             */
+            ->when($request->query('basis') === 'profit', fn ($q) => $q->affectingProfit())
+            ->when($request->query('basis') === 'cash', fn ($q) => $q->affectingCash())
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->query('category_id'), fn ($q, $c) => $q->where('category_id', $c))
             ->when($request->query('account_id'), fn ($q, $a) => $q->where('account_id', $a))
