@@ -122,8 +122,8 @@ function CompanyTab({ canManage }) {
                 value={f.settings?.expense_approval_threshold ?? 500000}
                 onChange={(e) => setForm({ ...f, settings: { ...f.settings, expense_approval_threshold: Number(e.target.value) || 0 } })} />
             </Field>
-            <Field label="Учет по потреблению с" error={errors['settings.consumption_basis_from']?.[0]}
-              hint="С этой даты расход на продукты признается при выдаче на банкет, а не при оплате поставщику. История до нее не пересчитывается и подписывается в отчетах как старая база.">
+            <Field label="Складской учет ведется с" error={errors['settings.consumption_basis_from']?.[0]}
+              hint="Дата, с которой продукты становятся расходом в момент выдачи на банкет, а не в момент оплаты поставщику. Отчеты за более ранние месяцы считались иначе и подписаны об этом — сравнивать их с новыми напрямую нельзя. Оставьте пустым, пока склад не запущен.">
               <Input type="date" disabled={!canManage}
                 value={f.settings?.consumption_basis_from || ''}
                 onChange={(e) => setForm({ ...f, settings: { ...f.settings, consumption_basis_from: e.target.value || null } })} />

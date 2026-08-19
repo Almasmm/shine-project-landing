@@ -120,6 +120,14 @@ class CookPayoutController extends Controller
                 ]);
             }
 
+            // Деньги не должны уходить раньше, чем признан расход. Банкет мог
+            // не пройти через переход статуса — тогда начисления ещё нет.
+            // Метод идемпотентен: где начислено, там ничего не добавится.
+            $costs = app(\App\Services\BanquetCostService::class);
+            foreach ($lines as $line) {
+                $costs->recogniseStaffAccrual($line['booking'], $request->user()->id);
+            }
+
             $category = TransactionCategory::firstOrCreate(
                 ['company_id' => $companyId, 'slug' => 'cooks', 'type' => 'expense'],
                 ['name' => 'Повара (сдельно)', 'cash_flow_section' => 'operating', 'is_system' => true]

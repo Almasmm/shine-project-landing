@@ -121,10 +121,18 @@ class CookPayoutTest extends TestCase
         $this->postJson('/api/cook-payouts/pay', $payload)
             ->assertStatus(422)->assertJsonValidationErrors(['month']);
 
+        // Ни расход, ни деньги не удвоились: по одной строке на каждую сторону.
         $this->assertEqualsWithDelta(
             5100.0,
-            (float) Transaction::where('type', 'expense')->sum('amount'),
-            0.01
+            (float) Transaction::where('type', 'expense')->affectingProfit()->sum('amount'),
+            0.01,
+            'Расход по поварам начислен дважды.'
+        );
+        $this->assertEqualsWithDelta(
+            5100.0,
+            (float) Transaction::where('type', 'expense')->affectingCash()->sum('amount'),
+            0.01,
+            'Деньги ушли из кассы дважды.'
         );
     }
 

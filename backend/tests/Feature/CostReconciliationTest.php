@@ -170,4 +170,103 @@ class CostReconciliationTest extends TestCase
         $this->assertEqualsWithDelta(0.0, (float) $report->other_direct, 0.01,
             'Себестоимость просочилась в прочие прямые расходы — банкет посчитан дважды.');
     }
+
+    /* --------------------------------------------------------- Персонал --- */
+
+    /** Расход на персонал в «Финансах» за период. */
+    private function staffExpenseInFinance(string $from, string $to): float
+    {
+        return (float) Transaction::where('company_id', $this->company->id)
+            ->where('type', 'expense')->affectingProfit()
+            ->whereIn('status', ['APPROVED', 'PAID'])
+            ->whereBetween('date', [$from, $to])
+            ->whereHas('category', fn ($q) => $q->whereIn('slug', ['waiters', 'cooks']))
+            ->sum('amount');
+    }
+
+    /**
+     * Σ начислений персоналу по банкетам месяца = расход на официантов и
+     * поваров в «Финансах» за тот же месяц.
+     *
+     * Раньше расход появлялся в момент выплаты ведомости — через недели
+     * после банкета, и свежий банкет всегда занижал затраты.
+     */
+    public function test_sum_of_staff_accruals_equals_staff_expense_in_finance(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        \App\Models\CookRate::create([
+            'company_id' => $this->company->id, 'restaurant_id' => $this->restaurant->id,
+            'rate_per_guest' => 150, 'valid_from' => now()->subYear()->toDateString(),
+        ]);
+
+        $waiter = \App\Models\Waiter::create([
+            'company_id' => $this->company->id, 'restaurant_id' => $this->restaurant->id,
+            'name' => 'Айгуль', 'phone' => '+77010000123', 'status' => 'REGULAR',
+            'rate_per_table' => 8000, 'podium_rate' => 3000,
+        ]);
+
+        $from = now()->startOfMonth()->toDateString();
+        $to = now()->endOfMonth()->toDateString();
+
+        $first = $this->makeBooking(now()->startOfMonth()->addDays(2)->toDateString(), 7);
+        $second = $this->makeBooking(now()->startOfMonth()->addDays(6)->toDateString(), 8);
+
+        // Смена с подиумом на первом банкете.
+        $this->postJson("/api/events/{$first->id}/shifts", [
+            'waiter_id' => $waiter->id, 'tables_assigned' => 2, 'serves_podium' => true,
+        ])->assertStatus(201);
+
+        // Второй банкет закрывается без официантов — только повара.
+        app(BanquetCostService::class)->recogniseStaffAccrual($second, $this->owner->id);
+
+        $expected = round(
+            (float) BanquetReport::query()->getConnection()->table('waiter_shifts')
+                ->where('event_booking_id', $first->id)->sum('payment')
+            + $first->seatsTotal() * 150
+            + $second->seatsTotal() * 150,
+            2
+        );
+
+        $this->assertEqualsWithDelta(
+            $expected,
+            $this->staffExpenseInFinance($from, $to),
+            0.01,
+            'Начисления персоналу по банкетам разошлись с расходом в «Финансах».'
+        );
+    }
+
+    /**
+     * Смены правятся после банкета. Начисление обязано догнать факт, а не
+     * лечь поверх старого: иначе один официант удвоит расход банкета.
+     */
+    public function test_editing_a_shift_adjusts_the_accrual_instead_of_doubling_it(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $waiter = \App\Models\Waiter::create([
+            'company_id' => $this->company->id, 'restaurant_id' => $this->restaurant->id,
+            'name' => 'Ержан', 'phone' => '+77010000124', 'status' => 'REGULAR',
+            'rate_per_table' => 10000, 'podium_rate' => 0,
+        ]);
+
+        $booking = $this->makeBooking(now()->subDays(4)->toDateString(), 9);
+
+        $shift = $this->postJson("/api/events/{$booking->id}/shifts", [
+            'waiter_id' => $waiter->id, 'tables_assigned' => 1,
+        ])->assertStatus(201)->json('data');
+
+        $accrued = fn () => round((float) Transaction::where('reference_id', $booking->id)
+            ->where('ledger_event', \App\Support\LedgerEvent::WAITER_ACCRUAL)->sum('amount'), 2);
+
+        $this->assertEqualsWithDelta(10000.0, $accrued(), 0.01);
+
+        // Официант не вышел — начисление должно обнулиться, а не остаться.
+        $this->putJson("/api/waiter-shifts/{$shift['id']}", ['attendance' => 'NO_SHOW'])->assertOk();
+        $this->assertEqualsWithDelta(0.0, $accrued(), 0.01, 'Неявка не сняла начисление.');
+
+        // Вышел и получил бонус — начисление догоняет факт одной поправкой.
+        $this->putJson("/api/waiter-shifts/{$shift['id']}", ['attendance' => 'SHOWED', 'bonus' => 2000])->assertOk();
+        $this->assertEqualsWithDelta(12000.0, $accrued(), 0.01);
+    }
 }

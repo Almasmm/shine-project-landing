@@ -306,6 +306,13 @@ class WaiterController extends Controller
             $restaurantId = $shifts->first()?->booking?->restaurant_id;
             abort_unless($restaurantId === null || in_array($restaurantId, $ids), 403);
 
+            // Деньги не уходят раньше, чем признан расход: банкет мог не пройти
+            // через переход статуса. Начисление идемпотентно.
+            $costs = app(\App\Services\BanquetCostService::class);
+            foreach ($shifts->pluck('booking')->filter()->unique('id') as $booking) {
+                $costs->recogniseStaffAccrual($booking, $request->user()->id);
+            }
+
             $category = \App\Models\TransactionCategory::firstOrCreate(
                 ['company_id' => $waiter->company_id, 'slug' => 'waiters', 'type' => 'expense'],
                 ['name' => 'Официанты (банкетные)', 'cash_flow_section' => 'operating', 'is_system' => true]
