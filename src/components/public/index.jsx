@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
 import { Plus, Minus } from 'lucide-react'
-import { api } from '@/lib/api'
+import { submitSubmission } from '@/lib/submissions'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/lib/i18n'
 
@@ -196,16 +195,14 @@ export function Footer() {
   const [email, setEmail] = useState('')
   const [subscribed, setSubscribed] = useState(false)
   const [touched, setTouched] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  const subscribe = useMutation({
-    mutationFn: () =>
-      api.post('/public/contact', {
-        name: 'Подписка на рассылку',
-        email,
-        message: `Прошу добавить ${email} в список рассылки анонсов и событий.`,
-      }),
-    onSuccess: () => setSubscribed(true),
-  })
+  const subscribe = async () => {
+    setSubmitting(true)
+    await submitSubmission('newsletter', { email })
+    setSubmitting(false)
+    setSubscribed(true)
+  }
 
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 
@@ -272,7 +269,7 @@ export function Footer() {
                   onSubmit={(e) => {
                     e.preventDefault()
                     setTouched(true)
-                    if (valid) subscribe.mutate()
+                    if (valid) subscribe()
                   }}
                   className="mt-4 flex border"
                   style={{ borderColor: touched && !valid ? '#a33' : '#C9A84C60' }}
@@ -288,11 +285,11 @@ export function Footer() {
                   />
                   <button
                     type="submit"
-                    disabled={subscribe.isPending}
+                    disabled={submitting}
                     className="cursor-pointer px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F0F0F] disabled:opacity-60"
                     style={{ background: GOLD }}
                   >
-                    {subscribe.isPending ? '...' : 'ОК'}
+                    {submitting ? '...' : 'ОК'}
                   </button>
                 </form>
                 {touched && !valid && (

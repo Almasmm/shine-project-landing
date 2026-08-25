@@ -1,0 +1,19 @@
+name: shine-landing
+
+services:
+  landing:
+    build: .
+    ports:
+      - "5173:5173"
+    environment:
+      PORT: 5173
+      SUBMISSIONS_FILE: /app/data/submissions.jsonl
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      BOOKING_FROM: ${BOOKING_FROM:-}
+      BOOKING_RECIPIENTS: ${BOOKING_RECIPIENTS:-}
+    volumes:
+      - landing_submissions:/app/data
+    restart: unless-stopped
+
+volumes:
+  landing_submissions:

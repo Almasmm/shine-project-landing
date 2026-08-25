@@ -4,6 +4,8 @@ logs
 npm-debug.log*
 node_modules
 dist
+.env
+data/
 dist-ssr
 *.local
 .vscode/*

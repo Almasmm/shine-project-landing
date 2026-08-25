@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronDown, Users, MapPin, Phone } from 'lucide-react'
-import { api } from '@/lib/api'
+import { RESTAURANTS, restaurantBySlug } from '@/data/restaurants'
 import { cn, hallLimitsLabel } from '@/lib/utils'
 import { money } from '@/lib/format'
 import { useI18n, LangSwitch } from '@/lib/i18n'
-import { Skeleton, ErrorState } from '@/components/ui'
 import Lightbox from '@/components/public/Lightbox'
 import {
   GOLD, GOLD_DEEP, DARK, CREAM, LINEN, CONTACTS,
@@ -27,7 +25,7 @@ const SECTIONS = [
 ]
 
 export default function RestaurantPage() {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { slug } = useParams()
   const [scrolled, setScrolled] = useState(false)
   const [lightbox, setLightbox] = useState(null)
@@ -42,18 +40,10 @@ export default function RestaurantPage() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [slug])
 
-  const { data: r, isLoading, isError, refetch } = useQuery({
-    queryKey: ['public-restaurant', slug],
-    queryFn: () => api.get(`/public/restaurants/${slug}`).then((res) => res.data.data),
-  })
+  const r = restaurantBySlug(slug)
 
   // Sister restaurants power the cross-navigation block near the bottom.
-  const { data: allRestaurants } = useQuery({
-    queryKey: ['public-restaurants'],
-    queryFn: () => api.get('/public/restaurants').then((res) => res.data.data),
-    staleTime: 300000,
-  })
-  const others = (allRestaurants || []).filter((x) => x.slug !== slug)
+  const others = RESTAURANTS.filter((x) => x.slug !== slug)
 
   useEffect(() => {
     if (!r) return
@@ -75,10 +65,10 @@ export default function RestaurantPage() {
   const banquetMenus = r?.banquet_menus || []
   const activeMenu = banquetMenus[menuIdx] || banquetMenus[0]
 
-  if (isError) {
+  if (!r) {
     return (
       <div className="flex min-h-screen items-center justify-center" style={{ background: CREAM }}>
-        <ErrorState onRetry={refetch} />
+        <p>Ресторан не найден.</p>
       </div>
     )
   }
@@ -126,11 +116,7 @@ export default function RestaurantPage() {
         </div>
       </header>
 
-      {isLoading || !r ? (
-        <div className="px-5 pt-32">
-          <Skeleton className="mx-auto h-[60vh] max-w-6xl" />
-        </div>
-      ) : (
+      {(
         <>
           {/* HERO */}
           <section className="relative flex h-[88vh] items-center justify-center overflow-hidden">

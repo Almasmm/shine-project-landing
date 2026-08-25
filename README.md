@@ -1,6 +1,7 @@
 # Shine Project Landing
 
-Public React/Vite application.
+Independent public React/Vite application. It contains static restaurant data and
+does not connect to the dashboard API.
 
 ## Development
 
@@ -17,3 +18,14 @@ switching to another port when it is already occupied.
 ```powershell
 npm run build
 ```
+
+## Docker
+
+```powershell
+docker compose up -d --build
+```
+
+The site opens on `http://localhost:5173`. Booking submissions are appended to
+the `landing_submissions` Docker volume. Email delivery is enabled when
+`RESEND_API_KEY`, `BOOKING_FROM`, and `BOOKING_RECIPIENTS` are supplied to
+Compose; without them the durable local copy is still written.

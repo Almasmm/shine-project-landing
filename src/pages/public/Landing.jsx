@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import Lightbox from '@/components/public/Lightbox'
 import { Link, useLocation } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import { Menu as MenuIcon, X, ChevronDown, MapPin, Clock, Users, Quote } from 'lucide-react'
-import { api } from '@/lib/api'
+import { RESTAURANTS } from '@/data/restaurants'
 import { cn, hallLimitsLabel } from '@/lib/utils'
 import { money } from '@/lib/format'
 import { useI18n, LangSwitch } from '@/lib/i18n'
@@ -157,10 +156,7 @@ export default function Landing() {
     document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const { data: restaurants } = useQuery({
-    queryKey: ['public-restaurants'],
-    queryFn: () => api.get('/public/restaurants').then((r) => r.data.data),
-  })
+  const restaurants = RESTAURANTS
 
   return (
     <div style={{ background: CREAM }} className="text-[#1a1917]">
