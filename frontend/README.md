@@ -1,4 +1,11 @@
-# React + Vite
+# Legacy frontend placeholder
+
+The application code has moved to `../landing` and `../dashboard`.
+This directory is intentionally retained until both frontends, browser smoke
+checks, and the backend test suite pass. Remove it only in the dedicated
+post-verification cleanup commit.
+
+# Previous Vite template notes
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

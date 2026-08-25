@@ -7,11 +7,6 @@ import DashboardLayout from '@/layouts/DashboardLayout'
 import { SearchX } from 'lucide-react'
 import { Card, EmptyState, Button } from '@/components/ui'
 
-// Public site: immersive landing + per-restaurant pages.
-import Landing from '@/pages/public/Landing'
-const RestaurantPage = lazy(() => import('@/pages/public/RestaurantPage'))
-const NotFound = lazy(() => import('@/pages/public/NotFound'))
-
 // Auth
 const Login = lazy(() => import('@/pages/auth/Login'))
 const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword'))
@@ -92,14 +87,7 @@ export default function App() {
         }
       >
         <Routes>
-          <Route path="/" element={<Landing />} />
-          {/* Legacy public URLs collapse into landing sections */}
-          <Route path="/restaurants" element={<Navigate to="/#restaurants" replace />} />
-          <Route path="/restaurants/:slug" element={<RestaurantPage />} />
-          <Route path="/events" element={<Navigate to="/#booking" replace />} />
-          <Route path="/about" element={<Navigate to="/#philosophy" replace />} />
-          <Route path="/contacts" element={<Navigate to="/#location" replace />} />
-
+          <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -165,7 +153,7 @@ export default function App() {
             <Route path="*" element={<DashboardNotFound />} />
           </Route>
 
-          <Route path="*" element={<NotFound />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

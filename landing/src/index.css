@@ -1,0 +1,54 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --color-white: #ffffff;
+  --color-ivory: #faf8f3;
+  --color-cream: #f2ede2;
+  --color-linen: #ebe4d6;
+  --color-champagne: #f0e6d0;
+  --color-sand: #ddd3bd;
+  --color-espresso: #1a1917;
+  --color-walnut: #46433d;
+  --color-charcoal: #0f0f0f;
+  --color-ink: #0a0a09;
+  --color-stone: #6e6a61;
+  --color-mist: #a09b90;
+  --color-gold: #c9a84c;
+  --color-gold-light: #dcc282;
+  --color-gold-dark: #8a6d33;
+  --color-loss: #b3382e;
+  --color-loss-soft: #f8ebe9;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --animate-fade-in: fade-in 0.16s ease both;
+  --animate-fade-up: fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+}
+
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background-color: var(--color-ivory);
+  color: var(--color-espresso);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--color-champagne); color: var(--color-espresso); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(111 109 102 / 0.28); border-radius: 8px; }
+section[id] { scroll-margin-top: 76px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

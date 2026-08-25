@@ -105,13 +105,44 @@ php artisan serve             # http://localhost:8000
 Очереди и планировщик для демо не обязательны; при необходимости:
 `php artisan queue:work` и `php artisan schedule:work`.
 
-### 3. Frontend (React)
+### 3. Landing (React, порт 5173)
 
 ```bash
-cd frontend
+cd landing
 npm install
 cp .env.example .env          # VITE_API_URL=http://localhost:8000/api
 npm run dev                   # http://localhost:5173
+```
+
+### 4. Dashboard (React, порт 5174)
+
+Во втором терминале:
+
+```bash
+cd dashboard
+npm install
+cp .env.example .env          # тот же VITE_API_URL, VITE_LANDING_URL=http://localhost:5173
+npm run dev                   # http://localhost:5174/login
+```
+
+Оба Vite-сервера используют `strictPort`: занятый 5173/5174 считается ошибкой,
+а не приводит к незаметному автоинкременту. Landing и dashboard обращаются к
+одному Laravel API на `http://localhost:8000/api`.
+
+Через Docker оба фронтенда запускаются вместе:
+
+```bash
+docker compose up --build
+```
+
+Для headless-проверки уже запущенных приложений:
+
+```bash
+cd dashboard
+npm run smoke:landing
+npm run smoke:dashboard
+# или оба адреса одним прогоном
+npm run smoke
 ```
 
 ## Банкетный контур — Stage 1 (рефакторинг)
@@ -447,7 +478,7 @@ npm run dev                   # http://localhost:5173
 **Интерфейс только русский (раздел 17)**
 - Переключатель «Рус · Қаз» скрыт, локаль зафиксирована. Каркас i18n
   и казахский словарь остаются в коде — вернуть язык можно одним флагом
-  `LOCALE_SWITCH` в `frontend/src/lib/i18n.jsx`.
+  `LOCALE_SWITCH` в `dashboard/src/lib/i18n.jsx`.
 
 **Порога скидки больше нет (§13.4, ответ на Н26)**
 - Автоматическая блокировка скидки выше 10% снята: размер администратор
@@ -553,9 +584,12 @@ backend/               Laravel 13 API
   app/Http/Controllers/Api  22 контроллера
   database/migrations  9 доменных миграций (36 таблиц)
   database/seeders     Core / Supply / People / History (12 месяцев данных)
-frontend/              React SPA
+landing/               публичный React/Vite-сайт, порт 5173
   src/pages/public     лендинг, рестораны, booking, контакты
-  src/pages/dashboard  20 страниц ERP
+  src/components/public публичные компоненты
+dashboard/             React/Vite ERP и вход, порт 5174
+  src/pages/auth       вход и восстановление пароля
+  src/pages/dashboard  экраны ERP
   src/components       UI-кит + dashboard-компоненты
   src/context          Auth, глобальные фильтры
 ```

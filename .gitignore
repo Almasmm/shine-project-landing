@@ -7,4 +7,9 @@
 prompt-*.md
 
 # Локальные артефакты запуска
-frontend/vite-dev.*.log
+landing/vite-dev.*.log
+dashboard/vite-dev.*.log
+
+# Legacy frontend is kept until the post-split verification gate is fully green.
+frontend/node_modules/
+frontend/dist/

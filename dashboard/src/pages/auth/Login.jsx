@@ -5,6 +5,8 @@ import { apiError } from '@/lib/api'
 import { Button, Input, Field } from '@/components/ui'
 import { useI18n, LangSwitch } from '@/lib/i18n'
 
+const LANDING_URL = import.meta.env.VITE_LANDING_URL || 'http://localhost:5173'
+
 export default function Login() {
   const { t } = useI18n()
   useEffect(() => {
@@ -54,9 +56,9 @@ export default function Login() {
             {t('Забыли пароль?')}
           </Link>
           <LangSwitch />
-          <Link to="/" className="text-stone transition-colors hover:text-gold-dark">
+          <a href={LANDING_URL} className="text-stone transition-colors hover:text-gold-dark">
             ← {t('на сайт')}
-          </Link>
+          </a>
         </div>
         <div className="rounded-xl bg-cream px-4 py-3.5 text-[12.5px] leading-relaxed text-walnut/80">
           <p className="font-semibold text-walnut">{t('Демо-доступ:')}</p>

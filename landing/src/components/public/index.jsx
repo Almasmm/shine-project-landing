@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { Plus, Minus } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -32,6 +31,7 @@ export const BRAND = 'Shine project'
 
 /** Подпись под названием сети (§1 ТЗ). */
 export const BRAND_TAGLINE = 'By Nurakhmetova'
+export const DASHBOARD_URL = import.meta.env.VITE_DASHBOARD_URL || 'http://localhost:5174'
 
 /** Unsplash URL helper — one place to tune quality/width. */
 export const img = (id, w = 1600) =>
@@ -306,9 +306,9 @@ export function Footer() {
         <div className="mt-14 border-t pt-8 text-center" style={{ borderColor: '#ffffff14' }}>
           <p className="text-[11.5px] text-[#F5F0E8]/40">
             © 2026 Shine project by Nurakhmetova · {t('Демо-проект, все рестораны вымышлены')} ·{' '}
-            <Link to="/login" className="transition-colors hover:text-[#F5F0E8]/70">
+            <a href={`${DASHBOARD_URL}/login`} className="transition-colors hover:text-[#F5F0E8]/70">
               {t('Вход для сотрудников')}
-            </Link>
+            </a>
           </p>
         </div>
       </div>
