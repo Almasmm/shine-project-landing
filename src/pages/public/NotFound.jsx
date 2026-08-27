@@ -34,7 +34,7 @@ export default function NotFound() {
               {t('На главную')}
             </Link>
             <Link
-              to="/#booking"
+              to="/booking"
               className="border px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
               style={{ borderColor: GOLD, color: GOLD_DEEP }}
             >

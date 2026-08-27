@@ -1,32 +1,25 @@
 import { useEffect, useState } from 'react'
 import Lightbox from '@/components/public/Lightbox'
-import { Link, useLocation } from 'react-router-dom'
-import { Menu as MenuIcon, X, ChevronDown, MapPin, Clock, Users, Quote } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ChevronDown, MapPin, Clock, Users, Quote } from 'lucide-react'
 import { RESTAURANTS } from '@/data/restaurants'
 import { cn, hallLimitsLabel } from '@/lib/utils'
 import { money } from '@/lib/format'
-import { useI18n, LangSwitch } from '@/lib/i18n'
-import BookingWidget from './EventBooking'
+import { useI18n } from '@/lib/i18n'
 import {
   GOLD, GOLD_DEEP, DARK, CREAM, LINEN, CONTACTS, BRAND, BRAND_TAGLINE, img,
   GoldLine, SectionLabel, SectionHead, Accordion, ScrollProgress, Reveal, Footer,
+  SiteHeader, SECTION_LINKS,
 } from '@/components/public'
 
 /*
  * Single-page immersive landing for Shine project by Nurakhmetova — сеть банкетных
  * ресторанов Absent · Diamond · Qurmet. Дизайн-язык прежний:
  * hero · philosophy(dark) · restaurants · formats · process+gallery(dark) ·
- * private(image) · voices · faq · booking · location · footer.
+ * private(image) · voices · faq · location · footer.
+ * Бронирование живет отдельной страницей /booking.
  * Все строки — через t(): интерфейс двуязычный (рус/қаз).
  */
-
-const NAV_LINKS = [
-  ['#restaurants', 'Рестораны'],
-  ['#formats', 'Форматы'],
-  ['#private', 'Мероприятия'],
-  ['#faq', 'Вопросы'],
-  ['#location', 'Контакты'],
-]
 
 /* Форматы событий — карточка открывает форму брони с типом и числом гостей. */
 const FORMATS = [
@@ -71,7 +64,7 @@ const VOICES = [
 ]
 
 const FAQ = [
-  ['За сколько нужно бронировать зал?', 'Свадьбы и большие тои в сезон (июнь–сентябрь) бронируют за 2–4 месяца. Кудалык и юбилеи — за 3–4 недели, ас — можно накануне. Календарь на сайте сразу показывает свободные даты и время.'],
+  ['За сколько нужно бронировать зал?', 'Свадьбы и большие тои в сезон (июнь–сентябрь) бронируют за 2–4 месяца. Кудалык и юбилеи — за 3–4 недели, ас — можно накануне. Оставьте заявку с желаемой датой — администратор перезвонит и подтвердит, свободна ли она.'],
   ['Как проходит оплата?', 'Три этапа: задаток при бронировании закрепляет дату, закупочный платеж — примерно половина остатка — вносится за одну-две недели до события, финальный расчет — в день тоя. Оплата наличными или картой.'],
   ['Возвращается ли задаток при отмене?', 'Задаток не возвращается — это закреплено договором в соответствии со ст. 337–338 Гражданского кодекса РК. Перенос на свободную дату возможен по согласованию с администратором, задаток при этом сохраняется.'],
   ['За что мы платим — за гостей или за места?', 'За заявленные места: например, 36 гостей плюс подиум на 4 персоны — это 40 мест. Если гостей придет меньше, сумма не пересчитывается; если больше — доплата по цене за место.'],
@@ -90,15 +83,14 @@ const GALLERY = [
 
 export default function Landing() {
   const { t, locale } = useI18n()
-  const [scrolled, setScrolled] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('')
   const [lightbox, setLightbox] = useState(null)
   const location = useLocation()
+  const navigate = useNavigate()
 
   // Scrollspy: highlight the nav link of the topmost section in view.
   useEffect(() => {
-    const ids = NAV_LINKS.map(([hash]) => hash.slice(1))
+    const ids = SECTION_LINKS.map(([hash]) => hash.slice(1))
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -117,30 +109,16 @@ export default function Landing() {
 
   useEffect(() => {
     document.title = t('Shine project — банкетные рестораны Астаны: свадьбы, юбилеи, кудалык')
-    const onScroll = () => setScrolled(window.scrollY > 60)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
   }, [t, locale])
-
-  // Lock body scroll while the mobile overlay nav is open.
-  useEffect(() => {
-    if (!mobileOpen) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
-  }, [mobileOpen])
-
-  // Close the overlay on Esc.
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && setMobileOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   // Support /#section deep links and legacy route redirects.
   useEffect(() => {
     if (!location.hash) return
+    // Booking moved to its own page — keep old /#booking bookmarks working.
+    if (location.hash === '#booking') {
+      navigate('/booking' + location.search, { replace: true })
+      return
+    }
     const timers = [60, 400, 900, 1600].map((ms) =>
       setTimeout(() => {
         document.querySelector(location.hash)?.scrollIntoView({
@@ -149,12 +127,9 @@ export default function Landing() {
       }, ms)
     )
     return () => timers.forEach(clearTimeout)
-  }, [location.hash])
+  }, [location.hash, location.search, navigate])
 
-  const goTo = (hash) => {
-    setMobileOpen(false)
-    document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
-  }
+  const goTo = (hash) => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
 
   const restaurants = RESTAURANTS
 
@@ -162,103 +137,15 @@ export default function Landing() {
     <div style={{ background: CREAM }} className="text-[#1a1917]">
       <ScrollProgress />
 
-      <a
-        href="#booking"
+      <Link
+        to="/booking"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-[#C9A84C] focus:px-4 focus:py-2 focus:text-[12px] focus:font-semibold focus:uppercase focus:text-[#0F0F0F]"
       >
         {t('Перейти к бронированию')}
-      </a>
+      </Link>
 
       {/* ------------------------------------------------------------- NAV --- */}
-      <header
-        className={cn(
-          'fixed inset-x-0 top-0 z-40 transition-all duration-300',
-          scrolled ? 'bg-[#0F0F0F]/95 py-3 backdrop-blur-sm' : 'bg-transparent py-6'
-        )}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 lg:px-10">
-          <button
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="cursor-pointer font-serif text-[19px] font-medium uppercase text-white"
-            style={{ letterSpacing: '4px' }}
-          >
-            {BRAND}
-          </button>
-
-          <nav className="hidden items-center gap-7 xl:flex">
-            {NAV_LINKS.map(([hash, label]) => (
-              <button
-                key={hash}
-                onClick={() => goTo(hash)}
-                className={cn(
-                  'cursor-pointer text-[12px] font-medium uppercase tracking-[0.14em] transition-colors hover:text-white',
-                  activeSection === hash ? 'text-[#C9A84C]' : 'text-white/70'
-                )}
-              >
-                {t(label)}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-4">
-            <LangSwitch dark />
-            <a
-              href={CONTACTS.phoneHref}
-              className="hidden text-[12.5px] font-light tracking-[0.05em] text-white/70 transition-colors hover:text-white lg:block"
-            >
-              {CONTACTS.phone}
-            </a>
-            <button
-              onClick={() => goTo('#booking')}
-              className="hidden cursor-pointer border bg-transparent px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F] md:block"
-              style={{ borderColor: GOLD, color: GOLD }}
-            >
-              {t('Забронировать')}
-            </button>
-            <button
-              onClick={() => setMobileOpen(true)}
-              aria-label={t('Открыть меню')}
-              className="cursor-pointer p-1 text-white xl:hidden"
-            >
-              <MenuIcon className="h-6 w-6" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile full-screen overlay nav */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col" style={{ background: DARK }}>
-          <div className="flex items-center justify-between px-5 py-6">
-            <p className="font-serif text-[19px] uppercase text-white" style={{ letterSpacing: '4px' }}>{BRAND}</p>
-            <button onClick={() => setMobileOpen(false)} aria-label={t('Закрыть меню')} className="cursor-pointer p-1 text-white">
-              <X className="h-6 w-6" />
-            </button>
-          </div>
-          <nav className="flex flex-1 flex-col items-center justify-center gap-6">
-            {NAV_LINKS.map(([hash, label]) => (
-              <button
-                key={hash}
-                onClick={() => goTo(hash)}
-                className="cursor-pointer font-serif text-3xl text-[#F5F0E8]/85 transition-colors hover:text-white"
-              >
-                {t(label)}
-              </button>
-            ))}
-            <button
-              onClick={() => goTo('#booking')}
-              className="mt-6 cursor-pointer border bg-transparent px-8 py-3.5 text-[13px] font-semibold uppercase tracking-[0.14em]"
-              style={{ borderColor: GOLD, color: GOLD }}
-            >
-              {t('Забронировать событие')}
-            </button>
-            <LangSwitch dark className="mt-4" />
-            <a href={CONTACTS.phoneHref} className="mt-2 text-[14px] font-light text-white/60">
-              {CONTACTS.phone}
-            </a>
-          </nav>
-        </div>
-      )}
+      <SiteHeader activeSection={activeSection} />
 
       {/* ------------------------------------------------------------ HERO --- */}
       <section className="relative flex h-screen items-center justify-center overflow-hidden">
@@ -269,40 +156,53 @@ export default function Landing() {
           decoding="async"
           className="absolute inset-0 h-full w-full scale-105 object-cover animate-[kenburns_28s_ease-in-out_infinite_alternate] motion-reduce:animate-none"
         />
-        <style>{`@keyframes kenburns { from { transform: scale(1.05) translateY(0); } to { transform: scale(1.13) translateY(-14px); } }`}</style>
-        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/45 to-black/70" />
-        <div className="relative z-10 px-5 text-center">
+        <style>{`@keyframes kenburns { from { transform: scale(1.05) translateY(0); } to { transform: scale(1.13) translateY(-14px); } }
+                 @keyframes heroIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }`}</style>
+        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
+        {/* Soft pool of shade under the copy — the banquet photo is busy and
+            bright in the middle, and the tagline drowned in it. */}
+        <div
+          className="absolute inset-0"
+          style={{ background: 'radial-gradient(ellipse 72% 58% at 50% 44%, rgba(0,0,0,0.55), transparent 72%)' }}
+        />
+        <div
+          className="relative z-10 animate-[heroIn_1100ms_cubic-bezier(0.22,1,0.36,1)_both] px-5 text-center motion-reduce:animate-none"
+          style={{ textShadow: '0 2px 28px rgba(0,0,0,0.55)' }}
+        >
           <h1
             className="font-serif text-[42px] font-medium uppercase leading-tight text-white sm:text-[52px]"
             style={{ letterSpacing: '10px' }}
           >
             {BRAND}
           </h1>
-          <p className="mt-2 font-serif text-[17px] italic text-white/80" style={{ letterSpacing: '2px' }}>
+          <p
+            className="mt-3.5 font-serif text-[22px] italic sm:text-[26px]"
+            style={{ letterSpacing: '3px', color: GOLD }}
+          >
             {BRAND_TAGLINE}
           </p>
-          <p className="mt-4 text-[13px] uppercase tracking-[0.3em] text-white/75">
+          <p className="mt-5 text-[13px] uppercase tracking-[0.3em] text-white/80">
             {t('Три банкетных ресторана · Астана')}
           </p>
           <GoldLine className="my-7" />
-          <p className="mx-auto max-w-xl font-serif text-[22px] italic leading-relaxed text-[#F5F0E8]">
+          <p className="mx-auto max-w-lg font-serif text-[19px] italic leading-relaxed text-[#F5F0E8]/90 sm:text-[21px]">
             {t('Той, каким он должен быть: от кудалыка на сорок гостей до свадьбы на двести пятьдесят')}
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <button
               onClick={() => goTo('#restaurants')}
-              className="cursor-pointer border bg-transparent px-7 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-all hover:bg-white/10"
+              className="min-w-[230px] cursor-pointer border bg-transparent px-7 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-all hover:bg-white/10"
               style={{ borderColor: GOLD }}
             >
               {t('Наши рестораны')}
             </button>
-            <button
-              onClick={() => goTo('#booking')}
-              className="cursor-pointer px-7 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
+            <Link
+              to="/booking"
+              className="min-w-[230px] px-7 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] shadow-[0_10px_30px_rgba(201,168,76,0.25)] transition-all hover:-translate-y-0.5 hover:opacity-95"
               style={{ background: GOLD }}
             >
               {t('Забронировать событие')}
-            </button>
+            </Link>
           </div>
         </div>
         <button
@@ -391,7 +291,7 @@ export default function Landing() {
                     {(r.event_spaces || []).map((space) => (
                       <Link
                         key={space.id}
-                        to={`/?restaurant=${r.id}&space=${space.id}#booking`}
+                        to={`/booking?restaurant=${r.id}&space=${space.id}`}
                         className="border p-4 text-left transition-colors hover:bg-white"
                         style={{ borderColor: '#C9A84C40' }}
                       >
@@ -412,7 +312,7 @@ export default function Landing() {
                       {t('Меню и залы')}
                     </Link>
                     <Link
-                      to={`/?restaurant=${r.id}#booking`}
+                      to={`/booking?restaurant=${r.id}`}
                       className="cursor-pointer border-b border-transparent pb-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#1a1917]/60 transition-colors hover:text-[#1a1917]"
                     >
                       {t('Провести событие')}
@@ -437,7 +337,7 @@ export default function Landing() {
             {FORMATS.map((f, i) => (
               <Reveal key={f.type} delay={i * 70}>
                 <Link
-                  to={`/?type=${f.type}&guests=${f.guests}#booking`}
+                  to={`/booking?type=${f.type}&guests=${f.guests}`}
                   className="group flex h-full flex-col bg-white transition-shadow duration-300"
                   style={{ boxShadow: '0 0 0 1px #C9A84C33' }}
                 >
@@ -475,7 +375,7 @@ export default function Landing() {
           <SectionHead label={t('Как это работает')} title={t('Три шага до вашего тоя')} dark />
           <div className="mt-16 grid gap-12 md:grid-cols-3">
             {[
-              ['01', 'Заявка и дата', 'Вы выбираете ресторан, зал и время — календарь сразу показывает, что свободно. Администратор перезвонит в течение часа.'],
+              ['01', 'Заявка и дата', 'Вы выбираете ресторан, зал, дату и формат в шесть шагов. Администратор перезвонит в течение часа и подтвердит дату.'],
               ['02', 'Меню и задаток', 'Выбираете банкетное меню с ценой за место, согласуете детали и вносите задаток — дата закреплена за вами.'],
               ['03', 'Ваш той', 'Официанты за каждым столом, кухня и администратор ведут событие от первого гостя до последнего тоста. Вам остается праздновать.'],
             ].map(([num, title, text], i) => (
@@ -537,13 +437,13 @@ export default function Landing() {
             {t('Свадьбы · Кудалык · Юбилеи · Беташар · Ас')}
           </p>
           <p className="mt-3 text-[13px] text-white/70">{t('20–250 гостей · банкетное меню от 11 000 ₸ за место')}</p>
-          <button
-            onClick={() => goTo('#booking')}
-            className="mt-10 cursor-pointer border bg-transparent px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
+          <Link
+            to="/booking"
+            className="mt-10 inline-block border bg-transparent px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
             style={{ borderColor: GOLD }}
           >
             {t('Обсудить мероприятие')}
-          </button>
+          </Link>
         </div>
       </section>
 
@@ -591,23 +491,29 @@ export default function Landing() {
       </section>
 
       {/* --------------------------------------------------------- BOOKING --- */}
-      <section id="booking" className="py-24" style={{ background: CREAM }}>
-        <div className="mx-auto mb-2 max-w-2xl px-5 text-center">
+      <section className="py-24 text-center" style={{ background: CREAM }}>
+        <div className="mx-auto max-w-2xl px-5">
           <SectionHead
             label={t('Бронирование')}
             title={t('Забронируйте ваше событие')}
-            subtitle={t('Календарь показывает свободные даты и время каждого зала в реальном времени. Администратор перезвонит в течение часа и рассчитает смету.')}
+            subtitle={t('Шесть коротких шагов: ресторан, дата, зал и формат. Администратор перезвонит в течение часа, подтвердит свободные дату и зал и рассчитает смету.')}
           />
+          <Link
+            to="/booking"
+            className="mt-10 inline-block px-9 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
+            style={{ background: GOLD }}
+          >
+            {t('Перейти к бронированию')}
+          </Link>
+          <p className="mt-6 text-[13px] text-[#1a1917]/55">
+            {t('Заявки принимаются ежедневно · дата закрепляется задатком ·')}{' '}
+            <span className="whitespace-nowrap">
+              <a href={`mailto:${CONTACTS.email}`} className="hover:text-[#1a1917]">{CONTACTS.email}</a>
+              {' · '}
+              <a href={CONTACTS.phoneHref} className="hover:text-[#1a1917]">{CONTACTS.phone}</a>
+            </span>
+          </p>
         </div>
-        <BookingWidget embedded />
-        <p className="mt-6 text-center text-[13px] text-[#1a1917]/55">
-          {t('Заявки принимаются ежедневно · дата закрепляется задатком ·')}{' '}
-          <span className="whitespace-nowrap">
-            <a href={`mailto:${CONTACTS.email}`} className="hover:text-[#1a1917]">{CONTACTS.email}</a>
-            {' · '}
-            <a href={CONTACTS.phoneHref} className="hover:text-[#1a1917]">{CONTACTS.phone}</a>
-          </span>
-        </p>
       </section>
 
       {/* -------------------------------------------------- LOCATION & HOURS --- */}
@@ -678,13 +584,13 @@ export default function Landing() {
 
       {/* Mobile sticky reserve bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 p-3 md:hidden">
-        <button
-          onClick={() => goTo('#booking')}
-          className="w-full cursor-pointer py-4 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] shadow-modal"
+        <Link
+          to="/booking"
+          className="block w-full py-4 text-center text-[13px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] shadow-modal"
           style={{ background: GOLD }}
         >
           {t('Забронировать событие')}
-        </button>
+        </Link>
       </div>
     </div>
   )

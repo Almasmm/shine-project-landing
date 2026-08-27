@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, Users, MapPin, Phone } from 'lucide-react'
+import { ChevronDown, Users, MapPin, Phone } from 'lucide-react'
 import { RESTAURANTS, restaurantBySlug } from '@/data/restaurants'
 import { cn, hallLimitsLabel } from '@/lib/utils'
 import { money } from '@/lib/format'
-import { useI18n, LangSwitch } from '@/lib/i18n'
+import { useI18n } from '@/lib/i18n'
 import Lightbox from '@/components/public/Lightbox'
 import {
   GOLD, GOLD_DEEP, DARK, CREAM, LINEN, CONTACTS,
-  GoldLine, ScrollProgress, Footer,
+  GoldLine, ScrollProgress, Footer, SiteHeader, PageAnchors,
 } from '@/components/public'
 
 /*
  * Per-restaurant page in the landing design language:
  * hero → about → menu (own dishes) → two halls → gallery → sister restaurants
- * → CTA to /#booking → shared footer.
+ * → CTA to /booking → shared footer.
  */
 
 const SECTIONS = [
@@ -27,17 +27,12 @@ const SECTIONS = [
 export default function RestaurantPage() {
   const { t } = useI18n()
   const { slug } = useParams()
-  const [scrolled, setScrolled] = useState(false)
   const [lightbox, setLightbox] = useState(null)
   const [menuIdx, setMenuIdx] = useState(0)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 60)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
     window.scrollTo(0, 0)
     setMenuIdx(0)
-    return () => window.removeEventListener('scroll', onScroll)
   }, [slug])
 
   const r = restaurantBySlug(slug)
@@ -77,52 +72,20 @@ export default function RestaurantPage() {
     <div style={{ background: CREAM }} className="text-[#1a1917]">
       <ScrollProgress />
 
-      {/* NAV */}
-      <header
-        className={cn(
-          'fixed inset-x-0 top-0 z-40 transition-all duration-300',
-          scrolled ? 'bg-[#0F0F0F]/95 py-3 backdrop-blur-sm' : 'bg-transparent py-6'
-        )}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 lg:px-10">
-          <Link to="/" className="flex items-center gap-3 text-white transition-opacity hover:opacity-80">
-            <ArrowLeft className="h-4 w-4" />
-            <span className="font-serif text-[19px] uppercase" style={{ letterSpacing: '4px' }}>Shine project</span>
-          </Link>
-
-          {/* Jump between the sections of this restaurant */}
-          <nav className="hidden items-center gap-7 lg:flex">
-            {SECTIONS.map(([hash, label]) => (
-              <button
-                key={hash}
-                onClick={() => goTo(hash)}
-                className="cursor-pointer text-[12px] font-medium uppercase tracking-[0.14em] text-white/70 transition-colors hover:text-white"
-              >
-                {t(label)}
-              </button>
-            ))}
-          </nav>
-          {/* Hidden on small screens — the sticky bottom bar covers mobile. */}
-          <div className="flex items-center gap-4">
-            <LangSwitch dark />
-            <Link
-              to={r ? `/?restaurant=${r.id}#booking` : '/#booking'}
-              className="hidden border px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F] md:block"
-              style={{ borderColor: GOLD, color: GOLD }}
-            >
-              {t('Забронировать событие')}
-            </Link>
-          </div>
-        </div>
-      </header>
+      {/* NAV — shared site header plus this page's own anchors. */}
+      <SiteHeader activeSlug={slug} bookingTo={r ? `/booking?restaurant=${r.id}` : '/booking'} />
 
       {(
         <>
           {/* HERO */}
           <section className="relative flex h-[88vh] items-center justify-center overflow-hidden">
             <img src={r.cover_image} alt={r.name} className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/70" />
-            <div className="relative z-10 px-5 text-center">
+            <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
+            <div
+              className="absolute inset-0"
+              style={{ background: 'radial-gradient(ellipse 72% 58% at 50% 46%, rgba(0,0,0,0.55), transparent 72%)' }}
+            />
+            <div className="relative z-10 px-5 text-center" style={{ textShadow: '0 2px 28px rgba(0,0,0,0.55)' }}>
               <p className="text-[12px] uppercase tracking-[0.3em] text-white/70">{r.concept}</p>
               <h1 className="mt-4 font-serif text-[46px] font-medium uppercase leading-tight text-white sm:text-[58px]" style={{ letterSpacing: '8px' }}>
                 {r.name}
@@ -139,6 +102,10 @@ export default function RestaurantPage() {
             </div>
             <ChevronDown className="absolute bottom-8 left-1/2 z-10 h-7 w-7 -translate-x-1/2 animate-bounce text-white/60 motion-reduce:animate-none" />
           </section>
+
+          {/* This page's own anchors — under the hero, not inside the header,
+              so the bar keeps the same height it has everywhere else. */}
+          <PageAnchors items={SECTIONS} onSelect={goTo} />
 
           {/* ABOUT */}
           <section className="py-24 text-center" style={{ background: DARK }}>
@@ -157,7 +124,7 @@ export default function RestaurantPage() {
           </section>
 
           {/* MENU — банкетные пакеты: цена за место и состав дастархана */}
-          <section id="menu" className="py-24" style={{ background: LINEN }}>
+          <section id="menu" className="scroll-mt-28 py-24" style={{ background: LINEN }}>
             <div className="mx-auto max-w-6xl px-5">
               <div className="text-center">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>{t('Дастархан')} {r.name}</p>
@@ -231,9 +198,25 @@ export default function RestaurantPage() {
                   )}
                 </>
               ) : (
-                <p className="mt-14 text-center text-[14px] text-[#1a1917]/60">
-                  {t('Меню сезона обновляется — уточните у администратора.')}
-                </p>
+                <div className="mx-auto mt-14 max-w-2xl border bg-white/60 p-8 text-center sm:p-10" style={{ borderColor: '#C9A84C66' }}>
+                  <p className="font-serif text-[34px] font-medium leading-none" style={{ color: GOLD_DEEP }}>
+                    {t('от {price}', { price: money(r.average_check, { compact: true }) })}
+                  </p>
+                  <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#1a1917]/50">
+                    {t('за место')}
+                  </p>
+                  <div className="mx-auto my-7 h-px w-[40px]" style={{ background: GOLD }} />
+                  <p className="text-[14.5px] font-light leading-[1.9] text-[#1a1917]/70">
+                    {r.cuisine}. {t('Дастархан собираем под ваш формат и число гостей — состав и финальную смету администратор рассчитает по заявке.')}
+                  </p>
+                  <Link
+                    to={`/booking?restaurant=${r.id}`}
+                    className="mt-8 inline-block px-8 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
+                    style={{ background: GOLD }}
+                  >
+                    {t('Запросить меню и смету')}
+                  </Link>
+                </div>
               )}
 
               <p className="mt-12 text-center text-[12.5px] font-light text-[#1a1917]/55">
@@ -243,7 +226,7 @@ export default function RestaurantPage() {
           </section>
 
           {/* HALLS */}
-          <section id="halls" className="py-24" style={{ background: CREAM }}>
+          <section id="halls" className="scroll-mt-28 py-24" style={{ background: CREAM }}>
             <div className="mx-auto max-w-6xl px-5 text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>{t('Пространства')}</p>
               <h2 className="mt-4 font-serif text-4xl font-medium lg:text-5xl">{t('Залы')} {r.name}</h2>
@@ -271,7 +254,7 @@ export default function RestaurantPage() {
                         <p className="mt-2.5 text-[13.5px] font-light leading-relaxed text-[#1a1917]/65">{space.description}</p>
                       )}
                       <Link
-                        to={`/?restaurant=${r.id}&space=${space.id}#booking`}
+                        to={`/booking?restaurant=${r.id}&space=${space.id}`}
                         className="mt-5 inline-block border-b pb-1 text-[12px] font-semibold uppercase tracking-[0.16em] transition-opacity hover:opacity-70"
                         style={{ borderColor: GOLD, color: '#8a6d33' }}
                       >
@@ -286,7 +269,7 @@ export default function RestaurantPage() {
 
           {/* GALLERY (per-restaurant) — large editorial grid */}
           {r.gallery?.length > 0 && (
-            <section id="gallery" className="py-24" style={{ background: DARK }}>
+            <section id="gallery" className="scroll-mt-28 py-24" style={{ background: DARK }}>
               <div className="mx-auto max-w-7xl px-5 lg:px-8">
                 <div className="text-center">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>{t('Атмосфера')}</p>
@@ -368,7 +351,7 @@ export default function RestaurantPage() {
           )}
 
           {/* CTA + CONTACTS */}
-          <section id="contacts" className="py-24 text-center" style={{ background: CREAM }}>
+          <section id="contacts" className="scroll-mt-28 py-24 text-center" style={{ background: CREAM }}>
             <div className="mx-auto max-w-xl px-6">
               <h2 className="font-serif text-4xl font-medium">{t('Провести событие в')} {r.name}</h2>
               <GoldLine className="mt-7" />
@@ -395,7 +378,7 @@ export default function RestaurantPage() {
               </div>
               <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
                 <Link
-                  to={`/?restaurant=${r.id}#booking`}
+                  to={`/booking?restaurant=${r.id}`}
                   className="px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
                   style={{ background: GOLD }}
                 >
@@ -429,7 +412,7 @@ export default function RestaurantPage() {
       {r && (
         <div className="fixed inset-x-0 bottom-0 z-30 p-3 md:hidden">
           <Link
-            to={`/?restaurant=${r.id}#booking`}
+            to={`/booking?restaurant=${r.id}`}
             className="block w-full cursor-pointer py-4 text-center text-[13px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F]"
             style={{ background: GOLD, boxShadow: '0 8px 30px rgba(0,0,0,0.35)' }}
           >
