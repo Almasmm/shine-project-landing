@@ -1,3 +1,6 @@
 .env
 node_modules
 dist
+.git
+.prerender-*/
+IMG_4475.MP4

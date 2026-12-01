@@ -15,7 +15,7 @@ export const BOOKING_OPTIONS = {
 }
 
 export function hallLimits(space) {
-  const row = (key, label, max, min) => ({ key, label, closed: !max, text: !max ? 'не проводятся' : min ? `${min}–${max}` : `до ${max}` })
+  const row = (key, label, max, min) => ({ key, label, min: min || 0, max: max || 0, closed: !max, text: !max ? 'не проводятся' : min ? `${min}–${max}` : `до ${max}` })
   return [row('banquet', 'Банкет', space?.capacity_banquet, space?.min_guests_banquet), row('memorial', 'Ас', space?.capacity_memorial, space?.min_guests_memorial)]
 }
 

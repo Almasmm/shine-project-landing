@@ -1,49 +1,30 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { GOLD, GOLD_DEEP, CREAM, GoldLine, Footer } from '@/components/public'
-import { useI18n } from '@/lib/i18n'
+import { Footer, SiteHeader } from '@/components/public'
 
-/*
- * 404 in the landing language. A dead URL should still feel like the brand
- * and offer the two things a lost guest actually wants: the menu and a table.
- */
 export default function NotFound() {
-  const { t } = useI18n()
   useEffect(() => {
-    document.title = t('Страница не найдена — Shine project')
-  }, [t])
+    document.title = 'Страница не найдена — Shine project'
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ background: CREAM }}>
-      <div className="flex flex-1 items-center justify-center px-6 py-28 text-center">
-        <div className="max-w-lg">
-          <p className="font-serif text-[72px] font-medium leading-none" style={{ color: GOLD }}>
-            404
-          </p>
-          <h1 className="mt-6 font-serif text-4xl font-medium text-[#1a1917]">{t('Стол не накрыт')}</h1>
-          <GoldLine className="mt-7" />
-          <p className="mt-7 text-[14.5px] font-light leading-[1.85] text-[#1a1917]/65">
-            {t('Такой страницы у нас нет — возможно, ссылка устарела. Вернитесь на главную или перейдите к бронированию события.')}
-          </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              to="/"
-              className="px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
-              style={{ background: GOLD }}
-            >
-              {t('На главную')}
-            </Link>
-            <Link
-              to="/booking"
-              className="border px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
-              style={{ borderColor: GOLD, color: GOLD_DEEP }}
-            >
-              {t('Забронировать событие')}
-            </Link>
+    <>
+      <SiteHeader />
+      <main id="main-content" tabIndex={-1} className="missing-page">
+        <div className="site-shell">
+          <div className="missing-page-copy">
+            <span className="missing-page-code">404</span>
+            <h1 className="font-serif">Страница не найдена</h1>
+            <p>Ссылка могла устареть. Выберите ресторан или оставьте заявку на мероприятие.</p>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/#restaurants" className="site-button site-button-paper">Выбрать ресторан</Link>
+              <Link to="/booking" className="site-text-link inline-flex min-h-11 items-center px-2 text-sm">Открыть бронирование</Link>
+            </div>
           </div>
         </div>
-      </div>
+      </main>
       <Footer />
-    </div>
+    </>
   )
 }

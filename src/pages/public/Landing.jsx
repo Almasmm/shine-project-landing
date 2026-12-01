@@ -1,597 +1,734 @@
-import { useEffect, useState } from 'react'
-import Lightbox from '@/components/public/Lightbox'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, MapPin, Clock, Users, Quote } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, Plus, UsersRound } from 'lucide-react'
 import { RESTAURANTS } from '@/data/restaurants'
-import { cn, hallLimitsLabel } from '@/lib/utils'
-import { money } from '@/lib/format'
-import { useI18n } from '@/lib/i18n'
-import {
-  GOLD, GOLD_DEEP, DARK, CREAM, LINEN, CONTACTS, BRAND, BRAND_TAGLINE, img,
-  GoldLine, SectionLabel, SectionHead, Accordion, ScrollProgress, Reveal, Footer,
-  SiteHeader, SECTION_LINKS,
-} from '@/components/public'
+import { hallLimits } from '@/lib/utils'
+import ResponsiveImage from '@/components/public/ResponsiveImage'
+import { BRAND, BRAND_TAGLINE, EditorialHeading, Footer, SiteHeader, img } from '@/components/public'
 
-/*
- * Single-page immersive landing for Shine project by Nurakhmetova — сеть банкетных
- * ресторанов Absent · Diamond · Qurmet. Дизайн-язык прежний:
- * hero · philosophy(dark) · restaurants · formats · process+gallery(dark) ·
- * private(image) · voices · faq · location · footer.
- * Бронирование живет отдельной страницей /booking.
- * Все строки — через t(): интерфейс двуязычный (рус/қаз).
- */
+const Lightbox = lazy(() => import('@/components/public/Lightbox'))
 
-/* Форматы событий — карточка открывает форму брони с типом и числом гостей. */
-const FORMATS = [
+const heroPhoto = 'photo-1519167758481-83f550bb49b3'
+
+const capacityEventTypes = { banquet: 'BANQUET', memorial: 'AS' }
+const hallPlural = new Intl.PluralRules('ru')
+const hallsLabel = (count) => `${count} ${{ one: 'зал', few: 'зала', many: 'залов', other: 'зала' }[hallPlural.select(count)]}`
+
+function matchingHalls(restaurant, guests, type) {
+  return restaurant.event_spaces.flatMap((hall) => {
+    const capacities = hallLimits(hall).filter(({ key, closed, min, max }) =>
+      !closed && (!type || key === (type === 'AS' ? 'memorial' : 'banquet')) && (!guests || (guests >= min && guests <= max)),
+    )
+    return capacities.length ? [{ hall, capacities }] : []
+  })
+}
+
+function bookingPath(restaurant, guests, type, match) {
+  const params = new URLSearchParams({ restaurant })
+  if (match) params.set('space', match.hall.id)
+  if (guests) params.set('guests', guests)
+  const eventType = type || (guests && match?.capacities.length === 1 ? capacityEventTypes[match.capacities[0].key] : '')
+  if (eventType) params.set('type', eventType)
+  return `/booking?${params}`
+}
+
+const formats = [
+  ['WEDDING', 'Свадьбы', 'photo-1519741497674-611481863552', 'Залы со сценой и местом для танцев.'],
+  ['KUDALYK', 'Кудалык и беташар', 'photo-1511795409834-ef04bbd61622', 'Камерные залы для семейных церемоний.'],
+  ['ANNIVERSARY', 'Юбилеи', 'photo-1464366400600-7168b8af9bc3', 'Меню и рассадка по числу гостей.'],
+  ['AS', 'Поминальные обеды', 'photo-1414235077428-338989a2e8c0', 'Дневные залы и традиционное меню.'],
+]
+const filterFormats = [
+  ['', 'Все форматы'],
+  ['BANQUET', 'Банкет'],
+  ...formats.map(([type, label]) => [type, type === 'AS' ? 'Поминальный обед' : label]),
+]
+
+const gallery = [
+  [heroPhoto, 'Банкетный зал'],
+  ['photo-1519225421980-715cb0215aed', 'Сервировка длинного стола'],
+  ['photo-1522413452208-996ff3f3e740', 'Праздничная сервировка'],
+  ['photo-1529636798458-92182e662485', 'Оформление свадебной церемонии'],
+]
+const galleryImages = gallery.map(([photo]) => img(photo, 1600))
+const galleryCaptions = gallery.map(([, caption]) => caption)
+
+const bookingSteps = [
+  ['Выберите зал', 'Сравните площадки по формату и числу гостей.'],
+  ['Укажите дату', 'Добавьте время, формат мероприятия и число гостей.'],
+  ['Согласуйте детали', 'Администратор проверит дату и рассчитает смету по выбранному меню.'],
+]
+
+const questions = [
   {
-    type: 'WEDDING',
-    title: 'Свадьбы',
-    guests: 120,
-    text: 'Большой зал со сценой и подиумом для молодоженов, дастархан по вашим традициям и команда, которая ведет той от встречи гостей до последнего танца.',
-    image: 'photo-1519741497674-611481863552',
-    meta: '80–250 гостей',
+    question: 'Как подобрать зал по числу гостей?',
+    answer: 'Укажите число гостей и формат. Подбор покажет подходящие залы Absent, Diamond и Qurmet, а вместимость для выбранной рассадки подтвердит администратор.',
+    action: { label: 'Подобрать зал', hash: '#restaurants' },
   },
   {
-    type: 'KUDALYK',
-    title: 'Кудалык и беташар',
-    guests: 40,
-    text: 'Камерный зал для сватовства и семейных церемоний: дастархан со всеми обычаями, отдельный вход и спокойная атмосфера для двух семей.',
-    image: 'photo-1464366400600-7168b8af9bc3',
-    meta: '20–60 гостей',
+    question: 'Когда дата считается забронированной?',
+    answer: 'Укажите желаемую дату в заявке. Администратор проверит, свободен ли зал. После согласования условий дата закрепляется задатком.',
+    action: { label: 'Оставить заявку', path: '/booking' },
   },
   {
-    type: 'ANNIVERSARY',
-    title: 'Юбилеи',
-    guests: 60,
-    text: 'Той для юбиляра: сцена для поздравлений, экран для фильма о герое вечера, живая музыка и меню под гостей всех поколений.',
-    image: 'photo-1511795409834-ef04bbd61622',
-    meta: '30–120 гостей',
+    question: 'Как рассчитывается стоимость банкета?',
+    answer: 'Администратор рассчитает смету по выбранному меню, числу мест и дополнительным услугам.',
+    action: { label: 'Запросить смету', path: '/booking?type=BANQUET' },
   },
   {
-    type: 'AS',
-    title: 'Ас — поминальный обед',
-    guests: 50,
-    text: 'Дневной зал на 1,5–3 часа: сдержанная сервировка, традиционное меню и внимательный сервис. Всё пройдет достойно и вовремя.',
-    image: 'photo-1414235077428-338989a2e8c0',
-    meta: '20–100 гостей',
+    question: 'Можно ли посмотреть зал заранее?',
+    answer: 'Да. Позвоните в ресторан и договоритесь с администратором о времени просмотра.',
+    action: { label: 'Адреса и телефоны', hash: '#location' },
+  },
+  {
+    question: 'Можно ли привезти свои продукты и напитки?',
+    answer: 'Условия согласуйте с администратором при составлении меню. Он подскажет, какие продукты и напитки можно привезти и как их передать ресторану.',
   },
 ]
 
-const VOICES = [
-  ['Свадьбу на 180 гостей провели в Absent — от кудалыка до тоя всё вела одна команда. Родители до сих пор благодарят.', 'Айгерим и Даулет', 'Свадьба, Большой зал Absent'],
-  ['Юбилей отца на 60 гостей в зале Gold. Меню собрали под старшее поколение, бешбармак — как дома. Ни одной накладки за вечер.', 'Марат Сулейменов', 'Юбилей, Diamond'],
-  ['Проводили ас в малом зале Qurmet. Всё организовали за один день, спокойно и с уважением к традициям.', 'Семья Ахметовых', 'Ас, Qurmet'],
-]
+function HallBookingList({ restaurant, matches, guests, type, selectionState, className = '' }) {
+  const listId = useId()
 
-const FAQ = [
-  ['За сколько нужно бронировать зал?', 'Свадьбы и большие тои в сезон (июнь–сентябрь) бронируют за 2–4 месяца. Кудалык и юбилеи — за 3–4 недели, ас — можно накануне. Оставьте заявку с желаемой датой — администратор перезвонит и подтвердит, свободна ли она.'],
-  ['Как проходит оплата?', 'Три этапа: задаток при бронировании закрепляет дату, закупочный платеж — примерно половина остатка — вносится за одну-две недели до события, финальный расчет — в день тоя. Оплата наличными или картой.'],
-  ['Возвращается ли задаток при отмене?', 'Задаток не возвращается — это закреплено договором в соответствии со ст. 337–338 Гражданского кодекса РК. Перенос на свободную дату возможен по согласованию с администратором, задаток при этом сохраняется.'],
-  ['За что мы платим — за гостей или за места?', 'За заявленные места: например, 36 гостей плюс подиум на 4 персоны — это 40 мест. Если гостей придет меньше, сумма не пересчитывается; если больше — доплата по цене за место.'],
-  ['Можно ли привезти свое мясо и напитки?', 'Да, это обычная практика: мясо на бешбармак, алкоголь и соки многие привозят сами. Принимаем по акту под счет, остатки возвращаем после тоя. Такие продукты не входят в стоимость меню.'],
-  ['Можно ли посмотреть зал заранее?', 'Конечно. Оставьте заявку или позвоните — администратор покажет залы в удобное время до начала вечерних событий.'],
-]
+  return (
+    <ul className={`divide-y divide-espresso/15 border-y border-espresso/15 ${className}`}>
+      {matches.map((match) => {
+        const capacityId = `${listId}-${match.hall.id}`
+        return (
+          <li key={match.hall.id}>
+            <Link
+              to={bookingPath(restaurant.id, guests, type, match)}
+              state={selectionState}
+              className="group flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 transition-colors hover:text-brass"
+              aria-label={`Забронировать зал «${match.hall.name}», ${restaurant.name}`}
+              aria-describedby={capacityId}
+            >
+              <span className="font-serif text-[1.5rem] leading-none underline decoration-brass/35 underline-offset-4 group-hover:decoration-brass">{match.hall.name}</span>
+              <span id={capacityId} className="text-sm leading-relaxed text-walnut">
+                {match.capacities.map(({ label, text }) => `${label} ${text}`).join(' · ')} гостей
+              </span>
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
-const GALLERY = [
-  ['photo-1519225421980-715cb0215aed', 'Большой зал'],
-  ['photo-1464366400600-7168b8af9bc3', 'Дастархан'],
-  ['photo-1519741497674-611481863552', 'Той'],
-  ['photo-1478146896981-b80fe463b330', 'Сервировка'],
-  ['photo-1529636798458-92182e662485', 'Первый танец'],
-  ['photo-1522413452208-996ff3f3e740', 'Праздничный стол'],
-]
+function HallComparison({ matches, guests, type, search, open, validGuests }) {
+  if (!open) return <section id="hall-comparison" hidden />
+
+  return (
+    <section id="hall-comparison" aria-label="Сравнение залов" className="hall-comparison mt-5 sm:mt-7">
+      {validGuests && matches.some((list) => list.length) ? (
+        <>
+          <div className="grid gap-x-6 gap-y-5 md:grid-cols-3 lg:gap-x-10">
+            {RESTAURANTS.map((restaurant, index) => (
+              <article key={restaurant.slug} className="min-w-0">
+                <div className="min-h-19">
+                  <h3 className="font-serif text-[clamp(2rem,4vw,2.75rem)] leading-none">{restaurant.name}</h3>
+                  <a
+                    href={restaurant.gis_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${restaurant.name} в 2ГИС`}
+                    className="site-text-link mt-2 inline-block pb-2 text-sm"
+                  >
+                    {restaurant.address.replace(/^г\. Астана, /, '')}
+                  </a>
+                </div>
+                {matches[index].length ? (
+                  <HallBookingList
+                    restaurant={restaurant}
+                    matches={matches[index]}
+                    guests={guests}
+                    type={type}
+                    selectionState={{ selectionSearch: search }}
+                  />
+                ) : (
+                  <p className="border-t border-espresso/15 py-3 text-sm leading-relaxed text-walnut">Нет подходящих залов.</p>
+                )}
+              </article>
+            ))}
+          </div>
+          <p className="mt-5 max-w-xl text-sm leading-relaxed text-walnut">Выберите зал, чтобы перейти к заявке. Точную вместимость подтвердит администратор.</p>
+        </>
+      ) : (
+        <p className="text-sm leading-relaxed text-walnut">Уточните число гостей или измените формат мероприятия.</p>
+      )}
+    </section>
+  )
+}
+
+function RestaurantSummary({ restaurant, matches, guests, type }) {
+  const { search } = useLocation()
+  const { id, name, slug, address, gis_url, short_description, capacity, cover_image } = restaurant
+  const detailsTo = `/restaurants/${slug}`
+  const selectionState = { selectionSearch: search }
+  const onlyMatch = (guests || type) && matches.length === 1 ? matches[0] : undefined
+
+  if (!matches.length) {
+    return (
+      <div className="border-b border-brass/20 pb-6">
+        <h3 className="font-serif text-3xl leading-tight">В {name} нет залов под выбранные параметры</h3>
+        <Link to={detailsTo} state={selectionState} className="site-text-link mt-3 inline-flex min-h-11 items-center text-sm">Посмотреть все залы ресторана</Link>
+      </div>
+    )
+  }
+
+  return (
+    <article className="restaurant-summary grid items-center gap-7 sm:gap-9 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
+      <Link
+        to={detailsTo}
+        state={selectionState}
+        className="photo-link block"
+        aria-label={`Залы ресторана ${name}`}
+      >
+        <ResponsiveImage
+          src={cover_image}
+          sizes="(min-width: 1024px) min(50vw, 860px), 95vw"
+          alt=""
+          className="aspect-[16/9] w-full object-cover lg:aspect-[5/4]"
+        />
+      </Link>
+      <div>
+        <h3 className="sr-only">{name}</h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
+          <p className="editorial-price font-serif text-3xl leading-none sm:text-4xl">До {capacity} гостей</p>
+          <a href={gis_url} target="_blank" rel="noreferrer" aria-label={`${address} в 2ГИС`} className="site-text-link inline-block text-sm">
+            {address.replace(/^г\. Астана, /, '')}
+          </a>
+        </div>
+        <p className="mt-2 text-sm text-walnut">Общая вместимость по данным 2ГИС. Стоимость банкета по запросу.</p>
+        <p className="mt-4 max-w-[32rem] leading-relaxed text-walnut">{short_description}</p>
+        <HallBookingList restaurant={restaurant} matches={matches} guests={guests} type={type} selectionState={selectionState} className="mt-6" />
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link to={bookingPath(id, guests, type, onlyMatch)} state={selectionState} className="site-button site-button-paper">Забронировать</Link>
+          <Link to={detailsTo} state={selectionState} className="site-text-link inline-block py-2 text-sm" aria-label={`Залы и меню ресторана ${name}`}>Залы и меню</Link>
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-walnut">Вместимость конкретного зала уточнит администратор.</p>
+      </div>
+    </article>
+  )
+}
+
+function RestaurantShowcase() {
+  const { search } = useLocation()
+  const navigate = useNavigate()
+  const [shareFeedback, setShareFeedback] = useState(null)
+  const tabs = useRef(null)
+  const params = new URLSearchParams(search)
+  const comparing = params.get('view') === 'compare'
+  const guestInput = params.get('guests') || ''
+  const requestedType = params.get('type')
+  const type = filterFormats.some(([value]) => value === requestedType) ? requestedType : ''
+  const guests = Number(guestInput)
+  const validGuests = !guestInput || (Number.isSafeInteger(guests) && guests > 0)
+  const matches = RESTAURANTS.map((restaurant) => matchingHalls(restaurant, validGuests ? guests : 0, type))
+  const total = matches.reduce((sum, list) => sum + list.length, 0)
+  const requestedVenue = RESTAURANTS.findIndex(({ slug }) => slug === params.get('venue'))
+  const selected = requestedVenue >= 0 ? requestedVenue : Math.max(0, matches.findIndex((list) => list.length))
+  const currentFeedback = shareFeedback?.search === search ? shareFeedback : null
+
+  function setSelection(nextParams) {
+    setShareFeedback(null)
+    navigate({ pathname: '/', search: nextParams.toString(), hash: '#restaurants' }, {
+      replace: true,
+      state: { keepRestaurantScroll: true },
+    })
+  }
+
+  function selectRestaurant(index) {
+    params.set('venue', RESTAURANTS[index].slug)
+    setSelection(params)
+  }
+
+  function changeFilter(nextInput, nextType) {
+    if (nextInput) params.set('guests', nextInput)
+    else params.delete('guests')
+    if (nextType) params.set('type', nextType)
+    else params.delete('type')
+
+    const count = Number(nextInput)
+    if ((!nextInput || (Number.isSafeInteger(count) && count > 0)) &&
+        !matchingHalls(RESTAURANTS[selected], count, nextType).length) {
+      params.delete('venue')
+    }
+    setSelection(params)
+  }
+
+  function resetFilters() {
+    for (const key of ['guests', 'type', 'venue']) params.delete(key)
+    setSelection(params)
+  }
+
+  function toggleComparison() {
+    if (comparing) params.delete('view')
+    else params.set('view', 'compare')
+    setSelection(params)
+  }
+
+  async function copySelection() {
+    const link = new URL('/', window.location.href)
+    link.hash = 'restaurants'
+    if (guests) link.searchParams.set('guests', guests)
+    if (type) link.searchParams.set('type', type)
+    link.searchParams.set('venue', RESTAURANTS[selected].slug)
+    if (comparing) link.searchParams.set('view', 'compare')
+    try {
+      await navigator.clipboard.writeText(link.href)
+      setShareFeedback({ search, copied: true })
+    } catch {
+      setShareFeedback({ search, link: link.href })
+    }
+  }
+
+  function moveSelection(event) {
+    const last = RESTAURANTS.length - 1
+    const focused = Array.from(tabs.current.children).indexOf(event.target)
+    let next
+    switch (event.key) {
+      case 'ArrowRight':
+        next = focused === last ? 0 : focused + 1
+        break
+      case 'ArrowLeft':
+        next = focused <= 0 ? last : focused - 1
+        break
+      case 'Home':
+        next = 0
+        break
+      case 'End':
+        next = last
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    selectRestaurant(next)
+    tabs.current.children[next].focus()
+  }
+
+  return (
+    <section id="restaurants" aria-labelledby="restaurants-title" className="bg-porcelain py-12 text-espresso sm:py-19">
+      <div className="site-shell">
+        <EditorialHeading id="restaurants-title">Рестораны и залы</EditorialHeading>
+        <div data-reveal>
+          <div className="hall-filter mt-7 sm:mt-9" role="group" aria-label="Подбор по вместимости">
+            <label className="hall-filter-field">
+              <span className="form-label">Число гостей</span>
+              <span className="form-field form-field-icon">
+                <UsersRound aria-hidden="true" className="form-control-icon" strokeWidth={1.5} />
+                <input
+                  className="form-control"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="1"
+                  value={guestInput}
+                  onChange={(event) => changeFilter(event.target.value, type)}
+                  aria-invalid={!validGuests}
+                  aria-describedby={validGuests ? undefined : 'hall-filter-status'}
+                  placeholder="60"
+                />
+              </span>
+            </label>
+            <div className="hall-filter-field">
+              <label htmlFor="hall-filter-format" className="form-label">Формат</label>
+              <span className="form-field">
+                <select className="form-control" id="hall-filter-format" value={type} onChange={(event) => changeFilter(guestInput, event.target.value)}>
+                  {filterFormats.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-brass" strokeWidth={1.5} />
+              </span>
+            </div>
+            <div className="hall-filter-status">
+              <p id="hall-filter-status" role="status" className={validGuests ? 'text-brass' : 'text-loss'}>
+                {!validGuests ? 'Введите целое число больше нуля' : total ? `В подборке ${hallsLabel(total)}` : 'Подходящих залов нет'}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4">
+                {validGuests && (guestInput || type || requestedVenue >= 0 || comparing) && (
+                  <button type="button" onClick={copySelection} className="site-text-link min-h-11 cursor-pointer">
+                    {currentFeedback?.copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
+                  </button>
+                )}
+                {(guestInput || type || requestedVenue >= 0) && (
+                  <button type="button" onClick={resetFilters} className="site-text-link min-h-11 cursor-pointer">Сбросить</button>
+                )}
+              </div>
+              <span className="sr-only" aria-live="polite">{currentFeedback?.copied ? 'Ссылка на подборку скопирована' : ''}</span>
+            </div>
+            {currentFeedback?.link && (
+              <label className="hall-filter-field col-span-full">
+                Ссылка на подборку
+                <input className="form-control" type="url" readOnly value={currentFeedback.link} onFocus={(event) => event.target.select()} />
+              </label>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={toggleComparison}
+            aria-expanded={comparing}
+            aria-controls="hall-comparison"
+            className="hall-compare-button mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 border px-3 text-sm transition-colors sm:mt-6"
+          >
+            {comparing ? 'Свернуть сравнение' : 'Сравнить залы'}
+            <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${comparing ? 'rotate-180' : ''}`} strokeWidth={1.5} />
+          </button>
+          <HallComparison matches={matches} guests={guests} type={type} search={search} open={comparing} validGuests={validGuests} />
+          {!comparing && (
+            <>
+              <div ref={tabs} role="tablist" aria-label="Выбор ресторана" onKeyDown={moveSelection} className="mt-5 grid grid-cols-3 border-b border-espresso/20 sm:mt-7">
+                {RESTAURANTS.map(({ slug, name }, index) => (
+                  <button
+                    key={slug}
+                    id={`restaurant-tab-${slug}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === selected}
+                    aria-controls={`restaurant-panel-${slug}`}
+                    tabIndex={index === selected ? 0 : -1}
+                    onClick={() => selectRestaurant(index)}
+                    className="restaurant-tab relative cursor-pointer px-1 pb-3 pt-3 text-center sm:pb-4"
+                  >
+                    <span className="block font-serif text-[clamp(1.55rem,4vw,2.8rem)] leading-none">{name}</span>
+                    <span className="mt-1 block text-xs text-walnut">{hallsLabel(matches[index].length)}</span>
+                  </button>
+                ))}
+              </div>
+              {RESTAURANTS.map((restaurant, index) => (
+                <div
+                  key={restaurant.slug}
+                  id={`restaurant-panel-${restaurant.slug}`}
+                  role="tabpanel"
+                  aria-labelledby={`restaurant-tab-${restaurant.slug}`}
+                  hidden={index !== selected}
+                  className="pt-6 sm:pt-9"
+                >
+                  <RestaurantSummary restaurant={restaurant} matches={matches[index]} guests={validGuests ? guests : 0} type={type} />
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function EventFormats() {
+  const [selected, setSelected] = useState(0)
+  const { search } = useLocation()
+
+  function selectionFor(eventType) {
+    const params = new URLSearchParams(search)
+    params.set('type', eventType)
+    params.delete('venue')
+    return { pathname: '/', search: params.toString(), hash: '#restaurants' }
+  }
+
+  return (
+    <section id="formats" aria-labelledby="formats-title" className="border-y border-espresso/10 bg-oat py-13 sm:py-19">
+      <div className="site-shell">
+        <EditorialHeading id="formats-title">Форматы мероприятий</EditorialHeading>
+        <div
+          data-reveal
+          role="group"
+          aria-label="Формат мероприятия"
+          className="format-filmstrip mt-8 hidden gap-2.5 lg:grid"
+          style={{ gridTemplateColumns: formats.map((_, index) => `minmax(0,${index === selected ? '2.25fr' : '1fr'})`).join(' ') }}
+        >
+          {formats.map(([type, title, photo, note], index) => {
+            const active = index === selected
+            return (
+              <article key={type} data-active={active} className="format-film-panel bg-charcoal text-ivory">
+                <ResponsiveImage
+                  src={img(photo, 1000)}
+                  sizes={active ? 'min(41vw, 700px)' : 'min(18vw, 310px)'}
+                  widths={[320, 640, 960, 1280]}
+                  frameClassName="format-film-image"
+                />
+                <button type="button" aria-label={title} aria-pressed={active} onClick={() => setSelected(index)} className="format-film-select" />
+                <div className="format-film-caption">
+                  <h3 className="font-serif text-[clamp(1.55rem,3vw,2.8rem)] leading-[0.95]">{title}</h3>
+                  {active && (
+                    <div className="animate-fade-up">
+                      <p className="mt-2 max-w-xs text-sm leading-relaxed text-ivory/80">{note}</p>
+                      <Link to={selectionFor(type)} className="site-button mt-4">Подобрать зал</Link>
+                    </div>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+        <div data-reveal className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:mt-11 sm:gap-x-6 lg:hidden">
+          {formats.map(([key, name, photo, note]) => (
+            <Link key={key} to={selectionFor(key)} className="format-link group block border-b border-gold-dark/25 pb-3">
+              <div className="photo-link">
+                <ResponsiveImage src={img(photo, 680)} sizes="46vw" widths={[240, 400, 640, 960]} className="aspect-[4/3] w-full object-cover" />
+              </div>
+              <h3 className="mt-3 font-serif text-[clamp(1.45rem,3vw,2rem)] leading-none transition-colors group-hover:text-gold-dark">{name}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-walnut">{note}</p>
+              <span className="site-text-link mt-3 inline-block text-sm">Подобрать зал</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Gallery({ selected, onSelect, onOpen }) {
+  const touchStart = useRef(null)
+  const swiped = useRef(false)
+  const [displayed, setDisplayed] = useState(selected)
+  const [, caption] = gallery[selected]
+
+  function move(direction) {
+    onSelect((index) => (index + direction + gallery.length) % gallery.length)
+  }
+
+  function handleGalleryKey(event) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    move(event.key === 'ArrowRight' ? 1 : -1)
+  }
+
+  return (
+    <section id="gallery" aria-labelledby="gallery-title" className="bg-charcoal py-13 text-ivory sm:py-19">
+      <div className="site-shell">
+        <EditorialHeading id="gallery-title">Залы и сервировка</EditorialHeading>
+        <div data-reveal className="gallery-layout mt-8 sm:mt-11" onKeyDown={handleGalleryKey}>
+          <button
+            id="gallery-frame"
+            type="button"
+            aria-label={`Открыть фото «${caption}»`}
+            aria-busy={displayed !== selected || undefined}
+            className="gallery-stage"
+            onPointerDown={(event) => {
+              swiped.current = false
+              if (event.pointerType === 'touch') touchStart.current = { x: event.clientX, y: event.clientY }
+            }}
+            onPointerCancel={() => { touchStart.current = null }}
+            onPointerUp={(event) => {
+              const start = touchStart.current
+              touchStart.current = null
+              if (!start || event.pointerType !== 'touch') return
+              const x = event.clientX - start.x
+              const y = event.clientY - start.y
+              if (Math.abs(x) < 45 || Math.abs(x) <= Math.abs(y)) return
+              swiped.current = true
+              move(x < 0 ? 1 : -1)
+            }}
+            onClick={(event) => {
+              if (!swiped.current || event.detail === 0) onOpen()
+            }}
+          >
+            {gallery.map(([photo], index) => (
+              (index === displayed || index === selected) && (
+                <ResponsiveImage
+                  key={photo}
+                  src={img(photo, 1080)}
+                  sizes="(min-width: 1024px) min(69vw, 1160px), 95vw"
+                  widths={[400, 640, 960, 1280, 1600, 1920]}
+                  frameClassName={`gallery-stage-image${index === displayed ? ' is-visible' : ''}`}
+                  className="size-full object-cover"
+                  onLoad={() => { if (index === selected) setDisplayed(index) }}
+                  onError={() => { if (index === selected) setDisplayed(index) }}
+                />
+              )
+            ))}
+            <span className="gallery-expand" aria-hidden="true"><Maximize2 className="size-5" strokeWidth={1.5} /></span>
+          </button>
+          <div className="gallery-sidebar">
+            <div className="gallery-meta">
+              <p aria-hidden="true" className="gallery-counter text-xs tabular-nums text-gold-light">{selected + 1} из {gallery.length}</p>
+              <p aria-live="polite" className="gallery-caption font-serif italic">
+                <span className="sr-only">{selected + 1} из {gallery.length}. </span>
+                {caption}
+              </p>
+              <div className="gallery-controls flex items-center gap-1">
+                <button type="button" onClick={() => move(-1)} aria-label="Предыдущее фото в галерее" aria-controls="gallery-frame" className="gallery-arrow">
+                  <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                </button>
+                <button type="button" onClick={() => move(1)} aria-label="Следующее фото в галерее" aria-controls="gallery-frame" className="gallery-arrow">
+                  <ChevronRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                </button>
+              </div>
+            </div>
+            <div className="gallery-thumbnails" role="group" aria-label="Миниатюры галереи">
+              {gallery.map(([photo, title], index) => (
+                <button
+                  key={photo}
+                  type="button"
+                  onClick={() => onSelect(index)}
+                  aria-label={`Показать фото «${title}»`}
+                  aria-pressed={selected === index}
+                  aria-controls="gallery-frame"
+                  className="gallery-thumbnail"
+                >
+                  <ResponsiveImage src={img(photo, 360)} sizes="(min-width: 1024px) min(13vw, 215px), 23vw" widths={[160, 320, 640]} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function BookingSteps() {
+  return (
+    <section aria-labelledby="booking-steps-title" className="border-b border-espresso/10 bg-porcelain">
+      <div className="site-shell py-11 sm:py-16">
+        <EditorialHeading id="booking-steps-title">Как забронировать зал</EditorialHeading>
+        <ol className="booking-steps mt-6 grid sm:mt-9 md:grid-cols-3 md:gap-x-8 lg:gap-x-14" data-reveal>
+          {bookingSteps.map(([title, description], index) => (
+            <li key={title} className="booking-step">
+              <span className="booking-step-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <div>
+                <h3 className="font-serif text-[clamp(1.7rem,3vw,2.35rem)] leading-[0.98]">{title}</h3>
+                <p className="mt-2 max-w-[26rem] text-sm leading-relaxed text-walnut sm:text-base">{description}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <Link to="/booking" className="site-text-link mt-5 inline-flex min-h-11 items-center text-sm sm:mt-6">Перейти к бронированию</Link>
+      </div>
+    </section>
+  )
+}
 
 export default function Landing() {
-  const { t, locale } = useI18n()
-  const [activeSection, setActiveSection] = useState('')
-  const [lightbox, setLightbox] = useState(null)
-  const location = useLocation()
+  const { hash, search, key, state } = useLocation()
+  const navigationType = useNavigationType()
   const navigate = useNavigate()
+  const [galleryIndex, setGalleryIndex] = useState(0)
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const content = useRef(null)
 
-  // Scrollspy: highlight the nav link of the topmost section in view.
   useEffect(() => {
-    const ids = SECTION_LINKS.map(([hash]) => hash.slice(1))
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (visible.length) setActiveSection('#' + visible[0].target.id)
-      },
-      { rootMargin: '-30% 0px -60% 0px' }
-    )
-    ids.forEach((id) => {
-      const el = document.getElementById(id)
-      if (el) observer.observe(el)
-    })
+    document.title = `${BRAND} ${BRAND_TAGLINE} — банкетные залы в Астане`
+  }, [])
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        observer.unobserve(entry.target)
+        if (motion.matches) continue
+        entry.target.animate(
+          [{ opacity: 0.55, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }],
+          {
+            duration: 570,
+            delay: Number(entry.target.dataset.revealDelay) || 0,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards',
+          },
+        )
+      }
+    }, { threshold: 0.13 })
+    content.current.querySelectorAll('[data-reveal]').forEach((element) => observer.observe(element))
     return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
-    document.title = t('Shine project — банкетные рестораны Астаны: свадьбы, юбилеи, кудалык')
-  }, [t, locale])
-
-  // Support /#section deep links and legacy route redirects.
-  useEffect(() => {
-    if (!location.hash) return
-    // Booking moved to its own page — keep old /#booking bookmarks working.
-    if (location.hash === '#booking') {
-      navigate('/booking' + location.search, { replace: true })
-      return
+    if (navigationType === 'REPLACE' && state?.keepRestaurantScroll && hash === '#restaurants') return
+    if (hash === '#booking') {
+      navigate('/booking' + search, { replace: true })
+    } else if (hash) {
+      const section = hash === '#philosophy' ? 'restaurants' : hash === '#private' ? 'formats' : hash.slice(1)
+      document.getElementById(section)?.scrollIntoView()
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' })
     }
-    const timers = [60, 400, 900, 1600].map((ms) =>
-      setTimeout(() => {
-        document.querySelector(location.hash)?.scrollIntoView({
-          behavior: ms > 60 ? 'auto' : 'smooth',
-        })
-      }, ms)
-    )
-    return () => timers.forEach(clearTimeout)
-  }, [location.hash, location.search, navigate])
-
-  const goTo = (hash) => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
-
-  const restaurants = RESTAURANTS
+  }, [hash, search, key, navigate, navigationType, state])
 
   return (
-    <div style={{ background: CREAM }} className="text-[#1a1917]">
-      <ScrollProgress />
-
-      <Link
-        to="/booking"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-[#C9A84C] focus:px-4 focus:py-2 focus:text-[12px] focus:font-semibold focus:uppercase focus:text-[#0F0F0F]"
-      >
-        {t('Перейти к бронированию')}
-      </Link>
-
-      {/* ------------------------------------------------------------- NAV --- */}
-      <SiteHeader activeSection={activeSection} />
-
-      {/* ------------------------------------------------------------ HERO --- */}
-      <section className="relative flex h-screen items-center justify-center overflow-hidden">
-        <img
-          src={img('photo-1519225421980-715cb0215aed', 2400)}
-          alt={t('Банкетный зал Shine project')}
-          fetchPriority="high"
-          decoding="async"
-          className="absolute inset-0 h-full w-full scale-105 object-cover animate-[kenburns_28s_ease-in-out_infinite_alternate] motion-reduce:animate-none"
-        />
-        <style>{`@keyframes kenburns { from { transform: scale(1.05) translateY(0); } to { transform: scale(1.13) translateY(-14px); } }
-                 @keyframes heroIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }`}</style>
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
-        {/* Soft pool of shade under the copy — the banquet photo is busy and
-            bright in the middle, and the tagline drowned in it. */}
-        <div
-          className="absolute inset-0"
-          style={{ background: 'radial-gradient(ellipse 72% 58% at 50% 44%, rgba(0,0,0,0.55), transparent 72%)' }}
-        />
-        <div
-          className="relative z-10 animate-[heroIn_1100ms_cubic-bezier(0.22,1,0.36,1)_both] px-5 text-center motion-reduce:animate-none"
-          style={{ textShadow: '0 2px 28px rgba(0,0,0,0.55)' }}
-        >
-          <h1
-            className="font-serif text-[42px] font-medium uppercase leading-tight text-white sm:text-[52px]"
-            style={{ letterSpacing: '10px' }}
-          >
-            {BRAND}
-          </h1>
-          <p
-            className="mt-3.5 font-serif text-[22px] italic sm:text-[26px]"
-            style={{ letterSpacing: '3px', color: GOLD }}
-          >
-            {BRAND_TAGLINE}
-          </p>
-          <p className="mt-5 text-[13px] uppercase tracking-[0.3em] text-white/80">
-            {t('Три банкетных ресторана · Астана')}
-          </p>
-          <GoldLine className="my-7" />
-          <p className="mx-auto max-w-lg font-serif text-[19px] italic leading-relaxed text-[#F5F0E8]/90 sm:text-[21px]">
-            {t('Той, каким он должен быть: от кудалыка на сорок гостей до свадьбы на двести пятьдесят')}
-          </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <button
-              onClick={() => goTo('#restaurants')}
-              className="min-w-[230px] cursor-pointer border bg-transparent px-7 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-all hover:bg-white/10"
-              style={{ borderColor: GOLD }}
-            >
-              {t('Наши рестораны')}
-            </button>
-            <Link
-              to="/booking"
-              className="min-w-[230px] px-7 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] shadow-[0_10px_30px_rgba(201,168,76,0.25)] transition-all hover:-translate-y-0.5 hover:opacity-95"
-              style={{ background: GOLD }}
-            >
-              {t('Забронировать событие')}
-            </Link>
-          </div>
-        </div>
-        <button
-          onClick={() => goTo('#philosophy')}
-          aria-label={t('К следующему разделу')}
-          className="absolute bottom-8 left-1/2 z-10 -translate-x-1/2 cursor-pointer text-white/60 transition-colors hover:text-white"
-        >
-          <ChevronDown className="h-7 w-7 animate-bounce motion-reduce:animate-none" />
-        </button>
-      </section>
-
-      {/* ------------------------------------------------------ PHILOSOPHY --- */}
-      <section id="philosophy" className="py-28 text-center" style={{ background: DARK }}>
-        <Reveal className="mx-auto max-w-[640px] px-6">
-          <GoldLine />
-          <h2 className="mt-8 font-serif text-4xl font-medium text-[#F5F0E8] lg:text-5xl">{t('Дастархан — это уважение')}</h2>
-          <p className="mt-8 text-[15.5px] font-light leading-[1.9] text-[#F5F0E8]/80">
-            {t('Той — это не просто банкет. Это день, ради которого семья собирается из трех городов, и стол, о котором будут говорить еще год. Мы накрываем дастархан по всем традициям: бешбармак из конины, казы собственного посола, баурсаки из печи — и ведем событие так, чтобы хозяевам осталось только принимать поздравления.')}
-          </p>
-          <p className="mt-8 font-serif text-[17px] italic text-[#C9A84C]">{t('— Бахыт Омаров, бренд-шеф сети')}</p>
-          <GoldLine className="mt-8" />
-        </Reveal>
-
-        {/* Group facts — quiet numbers, not marketing badges */}
-        <div className="mx-auto mt-20 grid max-w-4xl grid-cols-2 gap-y-10 px-6 md:grid-cols-4">
-          {[
-            ['3', 'ресторана'],
-            ['7', 'залов'],
-            ['870', 'гостей одновременно'],
-            ['1200+', 'тоев проведено'],
-          ].map(([n, label], i) => (
-            <Reveal key={label} delay={i * 80}>
-              <p className="font-serif text-[40px] font-medium" style={{ color: GOLD }}>{n}</p>
-              <p className="mt-1 text-[11.5px] uppercase tracking-[0.18em] text-[#F5F0E8]/50">{t(label)}</p>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* ----------------------------------------------------- RESTAURANTS --- */}
-      <section id="restaurants" className="py-28" style={{ background: CREAM }}>
-        <div className="mx-auto max-w-7xl px-5 lg:px-10">
-          <SectionHead label={t('Три ресторана')} title={t('Выберите свой зал')} />
-
-          <div className="mt-16 space-y-20">
-            {(restaurants || []).map((r, i) => (
-              <Reveal
-                key={r.id}
-                className={cn(
-                  'grid items-center gap-10 lg:grid-cols-2 lg:gap-16',
-                  i % 2 === 1 && 'lg:[&>*:first-child]:order-2'
-                )}
-              >
-                <Link to={`/restaurants/${r.slug}`} className="group block overflow-hidden">
-                  <img
-                    src={r.cover_image}
-                    alt={r.name}
-                    loading="lazy"
-                    className="aspect-[4/3] w-full object-cover transition-transform duration-1000 group-hover:scale-[1.05]"
-                  />
-                </Link>
-                <div className={cn('lg:px-4', i % 2 === 1 ? 'lg:text-right' : '')}>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.3em]" style={{ color: GOLD }}>
-                    {r.concept}
-                  </p>
-                  <h3 className="mt-3 font-serif text-4xl font-medium">
-                    <Link to={`/restaurants/${r.slug}`} className="transition-opacity hover:opacity-70">
-                      {r.name}
-                    </Link>
-                  </h3>
-                  <p className="mt-4 max-w-lg text-[14.5px] font-light leading-[1.85] text-[#1a1917]/70 lg:inline-block">
-                    {r.short_description}
-                  </p>
-                  <div
-                    className={cn(
-                      'mt-5 flex flex-wrap gap-x-6 gap-y-1 text-[12px] uppercase tracking-[0.12em] text-[#1a1917]/50',
-                      i % 2 === 1 && 'lg:justify-end'
-                    )}
-                  >
-                    <span>{r.district}</span>
-                    <span>{t('до {n} гостей', { n: r.capacity })}</span>
-                    <span>{t('от {price} за место', { price: money(r.average_check, { compact: true }) })}</span>
-                  </div>
-                  {/* Залы этого ресторана — сразу в форму брони */}
-                  <div className={cn('mt-6 grid max-w-lg gap-3 sm:grid-cols-2', i % 2 === 1 && 'lg:ml-auto')}>
-                    {(r.event_spaces || []).map((space) => (
-                      <Link
-                        key={space.id}
-                        to={`/booking?restaurant=${r.id}&space=${space.id}`}
-                        className="border p-4 text-left transition-colors hover:bg-white"
-                        style={{ borderColor: '#C9A84C40' }}
-                      >
-                        <p className="font-serif text-[17px] leading-snug">{space.name}</p>
-                        <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] uppercase tracking-[0.1em] text-[#1a1917]/50">
-                          <Users className="h-3.5 w-3.5" style={{ color: GOLD }} />
-                          {hallLimitsLabel(space)}
-                        </p>
-                      </Link>
-                    ))}
-                  </div>
-                  <div className={cn('mt-7 flex flex-wrap gap-x-8 gap-y-3', i % 2 === 1 && 'lg:justify-end')}>
-                    <Link
-                      to={`/restaurants/${r.slug}`}
-                      className="cursor-pointer border-b pb-1 text-[12px] font-semibold uppercase tracking-[0.16em] transition-opacity hover:opacity-70"
-                      style={{ borderColor: GOLD, color: GOLD_DEEP }}
-                    >
-                      {t('Меню и залы')}
-                    </Link>
-                    <Link
-                      to={`/booking?restaurant=${r.id}`}
-                      className="cursor-pointer border-b border-transparent pb-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#1a1917]/60 transition-colors hover:text-[#1a1917]"
-                    >
-                      {t('Провести событие')}
-                    </Link>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* --------------------------------------------------------- FORMATS --- */}
-      <section id="formats" className="py-28" style={{ background: LINEN }}>
-        <div className="mx-auto max-w-7xl px-5 lg:px-10">
-          <SectionHead
-            label={t('Форматы')}
-            title={t('Какое у вас событие?')}
-            subtitle={t('Выберите формат — форма бронирования откроется с уже заполненным типом события и подходящим числом гостей.')}
-          />
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-            {FORMATS.map((f, i) => (
-              <Reveal key={f.type} delay={i * 70}>
-                <Link
-                  to={`/booking?type=${f.type}&guests=${f.guests}`}
-                  className="group flex h-full flex-col bg-white transition-shadow duration-300"
-                  style={{ boxShadow: '0 0 0 1px #C9A84C33' }}
-                >
-                  <div className="overflow-hidden">
-                    <img
-                      src={img(f.image, 800)}
-                      alt={t(f.title)}
-                      loading="lazy"
-                      className="aspect-[4/3] w-full object-cover transition-transform duration-1000 group-hover:scale-[1.06]"
-                    />
-                  </div>
-                  <div className="flex flex-1 flex-col p-6">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em]" style={{ color: GOLD_DEEP }}>
-                      {t(f.meta)}
-                    </p>
-                    <h3 className="mt-2 font-serif text-[24px] font-medium leading-snug">{t(f.title)}</h3>
-                    <p className="mt-3 flex-1 text-[13.5px] font-light leading-[1.8] text-[#1a1917]/65">{t(f.text)}</p>
-                    <span
-                      className="mt-5 inline-block self-start border-b pb-1 text-[11.5px] font-semibold uppercase tracking-[0.16em] transition-opacity group-hover:opacity-70"
-                      style={{ borderColor: GOLD, color: GOLD_DEEP }}
-                    >
-                      {t('Подобрать дату')}
-                    </span>
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------- PROCESS + GALLERY --- */}
-      <section className="pt-28" style={{ background: DARK }}>
-        <div className="mx-auto max-w-5xl px-6 text-center">
-          <SectionHead label={t('Как это работает')} title={t('Три шага до вашего тоя')} dark />
-          <div className="mt-16 grid gap-12 md:grid-cols-3">
-            {[
-              ['01', 'Заявка и дата', 'Вы выбираете ресторан, зал, дату и формат в шесть шагов. Администратор перезвонит в течение часа и подтвердит дату.'],
-              ['02', 'Меню и задаток', 'Выбираете банкетное меню с ценой за место, согласуете детали и вносите задаток — дата закреплена за вами.'],
-              ['03', 'Ваш той', 'Официанты за каждым столом, кухня и администратор ведут событие от первого гостя до последнего тоста. Вам остается праздновать.'],
-            ].map(([num, title, text], i) => (
-              <Reveal key={num} delay={i * 100}>
-                <p className="font-serif text-[40px] font-medium" style={{ color: GOLD }}>{num}</p>
-                <h3 className="mt-3 font-serif text-[22px] font-medium text-[#F5F0E8]">{t(title)}</h3>
-                <p className="mx-auto mt-3 max-w-xs text-[13.5px] font-light leading-[1.85] text-[#F5F0E8]/65">{t(text)}</p>
-              </Reveal>
-            ))}
-          </div>
-          <div className="mx-auto mt-14 max-w-xl border-t pt-8" style={{ borderColor: '#C9A84C30' }}>
-            <p className="font-serif text-[18px] italic leading-relaxed text-[#F5F0E8]/85">
-              {t('«Каждый той мы делаем как для своей семьи — поэтому к нам возвращаются со следующим поколением.»')}
-            </p>
-            <p className="mt-3 text-[11px] uppercase tracking-[0.2em]" style={{ color: GOLD }}>{t('Команда Shine project')}</p>
-          </div>
-        </div>
-
-        {/* Gallery strip closes the dark block */}
-        <div className="mx-auto mt-20 grid max-w-5xl grid-cols-3 gap-2 px-5 pb-20 md:grid-cols-6">
-          {GALLERY.map(([id, caption], i) => (
-            <button
-              key={id}
-              onClick={() => setLightbox(i)}
-              aria-label={t('Открыть фото: {caption}', { caption: t(caption) })}
-              className="group relative cursor-pointer overflow-hidden"
-            >
-              <img
-                src={img(id, 600)}
-                alt={t(caption)}
-                loading="lazy"
-                className="aspect-square w-full object-cover transition-transform duration-700 group-hover:scale-[1.07]"
-              />
-              <div className="absolute inset-0 flex items-end bg-black/0 p-2.5 opacity-0 transition-all duration-300 group-hover:bg-black/45 group-hover:opacity-100">
-                <p className="text-[10px] uppercase tracking-[0.14em] text-white">{t(caption)}</p>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* --------------------------------------------------- PRIVATE EVENTS --- */}
-      <section id="private" className="relative flex min-h-[85vh] items-center overflow-hidden">
-        <img
-          src={img('photo-1519741497674-611481863552', 2200)}
-          alt={t('Свадебный банкет')}
-          loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-black/60" />
-        <div className="relative z-10 mx-auto max-w-3xl px-6 py-28 text-center">
-          <SectionLabel>Toi &amp; Events</SectionLabel>
-          <h2 className="mt-4 font-serif text-4xl font-medium text-white lg:text-6xl">{t('Ваш той — наша работа')}</h2>
-          <GoldLine className="mt-7" />
-          <p className="mx-auto mt-8 max-w-xl text-[15.5px] font-light leading-[1.9] text-white/85">
-            {t('Семь залов в трех ресторанах — от камерного зала на сорок гостей до Большого зала Absent на двести пятьдесят. Банкетное меню с ценой за место, свой дастархан, сцена, подиум для молодоженов и команда, которая ведет вечер.')}
-          </p>
-          <p className="mt-7 text-[12.5px] uppercase tracking-[0.2em] text-white/60">
-            {t('Свадьбы · Кудалык · Юбилеи · Беташар · Ас')}
-          </p>
-          <p className="mt-3 text-[13px] text-white/70">{t('20–250 гостей · банкетное меню от 11 000 ₸ за место')}</p>
-          <Link
-            to="/booking"
-            className="mt-10 inline-block border bg-transparent px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-all hover:bg-[#C9A84C] hover:text-[#0F0F0F]"
-            style={{ borderColor: GOLD }}
-          >
-            {t('Обсудить мероприятие')}
-          </Link>
-        </div>
-      </section>
-
-      {/* ---------------------------------------------------------- VOICES --- */}
-      <section className="py-28" style={{ background: CREAM }}>
-        <div className="mx-auto max-w-6xl px-5 lg:px-10">
-          <SectionHead label={t('Гости')} title={t('О наших тоях')} />
-          <div className="mt-14 grid gap-8 md:grid-cols-3">
-            {VOICES.map(([text, name, role], i) => (
-              <Reveal key={name} delay={i * 90}>
-                <figure className="flex h-full flex-col border p-7" style={{ borderColor: '#C9A84C33' }}>
-                  <Quote className="h-5 w-5 shrink-0" style={{ color: GOLD }} />
-                  <blockquote className="mt-4 flex-1 font-serif text-[18px] italic leading-[1.7] text-[#1a1917]/85">
-                    {t(text)}
-                  </blockquote>
-                  <figcaption className="mt-6 border-t pt-4" style={{ borderColor: '#C9A84C26' }}>
-                    <p className="text-[13px] font-medium">{name}</p>
-                    <p className="mt-0.5 text-[11.5px] uppercase tracking-[0.12em] text-[#1a1917]/45">{t(role)}</p>
-                  </figcaption>
-                </figure>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------------- FAQ --- */}
-      <section id="faq" className="py-28" style={{ background: LINEN }}>
-        <div className="mx-auto max-w-3xl px-5">
-          <SectionHead label={t('Вопросы')} title={t('Что обычно спрашивают')} />
-          <div className="mt-12">
-            <Accordion items={FAQ.map(([q, a]) => [t(q), t(a)])} />
-          </div>
-          <p className="mt-10 text-center text-[13.5px] font-light text-[#1a1917]/60">
-            {t('Не нашли ответ? Напишите на')}{' '}
-            <a href={`mailto:${CONTACTS.email}`} className="border-b" style={{ borderColor: GOLD, color: GOLD_DEEP }}>
-              {CONTACTS.email}
-            </a>{' '}
-            {t('или позвоните')}{' '}
-            <a href={CONTACTS.phoneHref} className="whitespace-nowrap border-b" style={{ borderColor: GOLD, color: GOLD_DEEP }}>
-              {CONTACTS.phone}
-            </a>
-          </p>
-        </div>
-      </section>
-
-      {/* --------------------------------------------------------- BOOKING --- */}
-      <section className="py-24 text-center" style={{ background: CREAM }}>
-        <div className="mx-auto max-w-2xl px-5">
-          <SectionHead
-            label={t('Бронирование')}
-            title={t('Забронируйте ваше событие')}
-            subtitle={t('Шесть коротких шагов: ресторан, дата, зал и формат. Администратор перезвонит в течение часа, подтвердит свободные дату и зал и рассчитает смету.')}
-          />
-          <Link
-            to="/booking"
-            className="mt-10 inline-block px-9 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] transition-opacity hover:opacity-90"
-            style={{ background: GOLD }}
-          >
-            {t('Перейти к бронированию')}
-          </Link>
-          <p className="mt-6 text-[13px] text-[#1a1917]/55">
-            {t('Заявки принимаются ежедневно · дата закрепляется задатком ·')}{' '}
-            <span className="whitespace-nowrap">
-              <a href={`mailto:${CONTACTS.email}`} className="hover:text-[#1a1917]">{CONTACTS.email}</a>
-              {' · '}
-              <a href={CONTACTS.phoneHref} className="hover:text-[#1a1917]">{CONTACTS.phone}</a>
-            </span>
-          </p>
-        </div>
-      </section>
-
-      {/* -------------------------------------------------- LOCATION & HOURS --- */}
-      <section id="location" className="grid lg:grid-cols-2" style={{ background: LINEN }}>
-        <div className="relative min-h-[420px] overflow-hidden">
-          <img
-            src={img('photo-1478146896981-b80fe463b330', 1600)}
-            alt={t('Банкетный зал')}
-            loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-black/25" />
-          <div className="absolute bottom-8 left-8 text-white">
-            <p className="text-[11px] uppercase tracking-[0.24em]">{t('Астана')}</p>
-            <p className="mt-1 font-serif text-2xl">{t('Три адреса в городе')}</p>
-          </div>
-        </div>
-        <div className="px-8 py-16 lg:px-14">
-          <SectionLabel>{t('Адреса и часы')}</SectionLabel>
-          <div className="mt-8 space-y-4">
-            {(restaurants || []).map((r) => (
-              <div
-                key={r.id}
-                className="flex items-baseline justify-between gap-4 border-b pb-3"
-                style={{ borderColor: '#C9A84C30' }}
-              >
-                <div>
-                  <p className="font-serif text-[18px]">
-                    <Link to={`/restaurants/${r.slug}`} className="transition-opacity hover:opacity-70">{r.name}</Link>
-                  </p>
-                  <p className="text-[12.5px] font-light text-[#1a1917]/60">{r.address}</p>
-                </div>
-                <a
-                  href={`tel:${(r.phone || '').replace(/[^\d+]/g, '')}`}
-                  className="whitespace-nowrap text-[12px] text-[#1a1917]/50 transition-colors hover:text-[#1a1917]"
-                >
-                  {r.phone}
-                </a>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8 grid gap-6 text-[13.5px] font-light text-[#1a1917]/75 sm:grid-cols-2">
-            <div className="flex items-start gap-3">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0" style={{ color: GOLD }} />
-              <div>
-                <p>{t('Ежедневно: 10:00 — 24:00')}</p>
-                <p>{t('Дневные события — с 10:00, банкеты — до 24:00')}</p>
+    <div ref={content}>
+      <SiteHeader overlay />
+      <main id="main-content" tabIndex={-1}>
+        <section className="site-hero-landing bg-charcoal text-ivory" aria-labelledby="landing-heading">
+          <div className="site-shell hero-layout">
+            <div className="hero-copy min-w-0">
+              <h1 id="landing-heading" className="hero-title font-serif leading-[0.89]">Банкетные залы<br /><em className="hero-city">в Астане</em></h1>
+              <p className="hero-description mt-4 max-w-md text-base leading-relaxed text-ivory/90">
+                Свадьбы, юбилеи, кудалык и поминальные обеды
+              </p>
+              <div className="hero-actions mt-5 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-4">
+                <Link to="/booking" className="site-button">Забронировать</Link>
+                <Link to={{ pathname: '/', search, hash: '#restaurants' }} className="site-header-booking">Выбрать зал</Link>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" style={{ color: GOLD }} />
-              <p>{t('Парковка у всех ресторанов · залы для дневных и вечерних событий')}</p>
-            </div>
+            <ResponsiveImage
+              src={img(heroPhoto, 1600)}
+              sizes="(min-width: 928px) min(52vw, 905px), (min-width: 640px) and (max-height: 544px) min(52vw, 905px), 95vw"
+              widths={[400, 640, 800, 1080, 1440, 1800]}
+              priority
+              frameClassName="hero-photo-frame"
+              className="site-hero-media"
+            />
+            <nav className="hero-venues" aria-label="Рестораны Shine Project">
+              <p className="hero-venues-label">Рестораны</p>
+              <div className="hero-venue-links">
+                {RESTAURANTS.map(({ name, slug, capacity }) => (
+                  <Link key={slug} to={`/restaurants/${slug}`} state={{ selectionSearch: search }} className="hero-venue-link" aria-label={`Открыть страницу ресторана ${name}`}>
+                    <span>{name}</span>
+                    <span className="hero-venue-capacity">до {capacity} гостей</span>
+                  </Link>
+                ))}
+              </div>
+            </nav>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <Footer />
+        <RestaurantShowcase />
 
-      {lightbox !== null && (
-        <Lightbox
-          images={GALLERY.map(([id]) => img(id, 1800))}
-          index={lightbox}
-          onIndex={setLightbox}
-          onClose={() => setLightbox(null)}
-        />
+        <EventFormats />
+        <Gallery selected={galleryIndex} onSelect={setGalleryIndex} onOpen={() => setGalleryOpen(true)} />
+        <BookingSteps />
+
+        <section id="faq" aria-labelledby="faq-title" className="site-shell faq-layout">
+          <EditorialHeading id="faq-title">Вопросы и ответы</EditorialHeading>
+          <div data-reveal className="faq-list">
+            {questions.map(({ question, answer, action }) => (
+              <details key={question} className="faq-item">
+                <summary>
+                  <span className="font-serif">{question}</span>
+                  <span className="faq-indicator" aria-hidden="true"><Plus className="size-4" strokeWidth={1.5} /></span>
+                </summary>
+                <div className="faq-answer">
+                  <p>{answer}</p>
+                  {action && (
+                    <Link
+                      to={action.hash ? { pathname: '/', search, hash: action.hash } : action.path}
+                      state={action.path ? { selectionSearch: search } : undefined}
+                      className="site-text-link faq-action"
+                    >
+                      {action.label}
+                      <ChevronRight className="size-4" aria-hidden="true" strokeWidth={1.5} />
+                    </Link>
+                  )}
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+
+      </main>
+      <Footer landing />
+      {galleryOpen && (
+        <Suspense>
+          <Lightbox
+            images={galleryImages}
+            captions={galleryCaptions}
+            index={galleryIndex}
+            onIndex={setGalleryIndex}
+            onClose={() => setGalleryOpen(false)}
+          />
+        </Suspense>
       )}
-
-      {/* Mobile sticky reserve bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 p-3 md:hidden">
-        <Link
-          to="/booking"
-          className="block w-full py-4 text-center text-[13px] font-semibold uppercase tracking-[0.16em] text-[#0F0F0F] shadow-modal"
-          style={{ background: GOLD }}
-        >
-          {t('Забронировать событие')}
-        </Link>
-      </div>
     </div>
   )
 }

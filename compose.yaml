@@ -2,11 +2,19 @@ name: shine-landing
 
 services:
   landing:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_ASSET_CDN: ${VITE_ASSET_CDN:-}
+        VITE_RUM: ${RUM_ENABLED:-0}
     ports:
       - "5173:5173"
     environment:
       PORT: 5173
+      RUM_ENABLED: ${RUM_ENABLED:-0}
+      OTEL_SERVICE_NAME: shine-landing
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_HEADERS: ${OTEL_EXPORTER_OTLP_TRACES_HEADERS:-}
       SUBMISSIONS_FILE: /app/data/submissions.jsonl
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       BOOKING_FROM: ${BOOKING_FROM:-}
